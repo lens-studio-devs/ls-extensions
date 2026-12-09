@@ -1,12 +1,11 @@
 ---
 name: step-audit-static
-description: Spawn to run the filesystem half of a Specs build audit: Hard Rule 3 greps, requireAsset resolution, exposure discipline, and the manifest-disk-scripts three-way check. Read-only, no live editor, so it overlaps bootstrap-scripts.
+description: "Spawn to run the filesystem half of a Specs build audit: Hard Rule 3 greps, requireAsset resolution, exposure discipline, and the manifest-disk-scripts three-way check. Read-only, no live editor, so it overlaps bootstrap-scripts."
 model: inherit
 tools:
   - Skill
   - Read
-  - Grep
-  - Glob
+  - Write
   - Bash
 ---
 <!--

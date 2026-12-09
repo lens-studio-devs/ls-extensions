@@ -127,13 +127,15 @@ If two bodies don't interact, the layer matrix may be blocking them. Check `worl
 
 ## The default `WorldSettingsAsset` is read-only
 
-Fix:
+The implicit root world's settings can't be edited — writes to it silently no-op. You have to point the root world at a real `WorldSettingsAsset` first. The slot is `Editor.Assets.Scene.physicsRootWorldSettings`, a field on the **Scene asset** (not a SceneObject — there's no "Physics Root" object in the scene tree to find).
 
-1. `asset-graphql.createAsset({ assetType: "WorldSettingsAsset", name: "RootWorldSettings" })`.
-2. Locate the Scene asset in `.virtual-scene.json` (look for `"type": "Scene"` under `assets`).
-3. `asset-graphql.setProperty({ id: sceneAssetId, propertyPath: "physicsRootSettings", value: "<new-asset-uuid>", valueType: REFERENCE })`.
+Run `actions/set-root-world-settings.ts` (see `SKILL.md` § *World*). It creates the asset if the slot is empty, assigns it and applies the values. After that, `Physics.getRootWorldSettings()` returns the asset at runtime.
 
-After that, `Physics.getRootWorldSettings()` returns the asset and gravity/simRate writes stick.
+**Editor `simulationRate` is a multiplier, not Hz.** The editor-side `WorldSettingsAsset` stores it as a 1–8 multiple of 30 Hz (writing `120` clamps to `8` = 240 Hz); runtime reads Hz. The action converts; if you write it by hand, divide by 30.
+
+## Bodies in a `WorldComponent` ignore root-world colliders
+
+Worlds are isolated: a body under a `WorldComponent` only collides with, raycasts against and overlaps colliders in the same world. SIK hand colliders and the world-mesh collider live in the root world, prefabs spawned outside the container run in the root world, and `Physics.createRootProbe()` only sees the root world (use `worldComponent.createProbe()` or `Physics.createGlobalProbe()`).
 
 ## "Ground Is Zero" is enabled by default
 
@@ -145,11 +147,44 @@ Common surprise scenarios:
 
 Toggle: Scene > Physics settings > Ground Is Zero. Custom `Physics.WorldComponent` worlds do **NOT** inherit Ground-Is-Zero — they're empty unless you build a floor.
 
-## Character Controller supports exactly ONE `PhysicsWorldComponent`
+## Character Controller supports exactly ONE `WorldComponent`
 
 Multi-world demos (slow-mo zones, inverted gravity) silently misbehave — collisions stop firing, the controller drifts. KB-documented constraint, not a bug.
 
 If you need both a Character Controller and a parallel-world effect, fake the parallel-world inside the same world (per-collider Matter overrides, time-scale by script) rather than adding a second `WorldComponent`.
+
+## World mesh is empty until the camera moves
+
+World mesh is reconstructed from what the camera has seen. Right after the Lens starts, the mesh has **0 vertices / 0 faces**, so a world-mesh collider has nothing to collide with and bodies fall straight through. The same is true on a real device: the user has to look and walk around a little before world-mesh data is usable.
+
+When you test world-mesh physics in Preview:
+
+1. Use **Interactive** Preview mode with a simulated room (e.g. Sunlit Room on Specs).
+2. **Move the Preview camera around the room** with `MovePreviewCamera`: a few steps forward and sideways, plus turns, so the camera sweeps the floor and nearby surfaces.
+3. Read the world-mesh vertex / face count and **wait until it's above zero** before you spawn or drop any bodies. If it stays at 0, keep moving the camera; don't conclude Preview can't do world mesh. The counts are on the World Mesh `RenderMesh`'s provider (`WorldRenderObjectProvider.vertexCount` / `.faceCount`):
+
+   ```ts
+   @component
+   export class WorldMeshReady extends BaseScriptComponent {
+     @input worldMesh: RenderMesh; // the World Mesh asset your world-mesh visual / collider uses
+
+     onAwake() {
+       const provider = this.worldMesh.control as WorldRenderObjectProvider;
+       const ev = this.createEvent("UpdateEvent");
+       ev.bind(() => {
+         if (provider.faceCount > 0) {
+           print(`WORLD_MESH_READY vertices=${provider.vertexCount} faces=${provider.faceCount}`);
+           ev.enabled = false; // spawn / drop bodies from here
+         }
+       });
+     }
+   }
+   ```
+
+   Watch the logs for `WORLD_MESH_READY` before running the collision test.
+4. Then run the collision test, spawning bodies above a surface the camera has actually swept.
+
+For the shipped Lens, design for the same delay: don't drop gameplay bodies onto the world mesh at frame 0. Wait for mesh data (or for a surface hit test to succeed), or prompt the user to look around first.
 
 ## Skinned-mesh colliders can't be dynamic
 
@@ -183,24 +218,15 @@ See `api-surface.md` § *LevelSet — NOT supported in world physics* for the fu
 
 ## `Physics.WorldSettingsAsset.create()` doesn't auto-assign to root
 
-`Physics.WorldSettingsAsset.create()` returns a fresh asset. You still need to assign it to either:
-
-- The Scene asset's `physicsRootSettings` field (to make it the root world's settings), OR
-- A `WorldComponent.worldSettings` field (to make it the per-world override).
-
-A common bug pattern: create the asset, set gravity on it, then expect `Physics.getRootWorldSettings()` to return it. It won't until you assign the reference.
-
-## `scene.physicsRootSettings` lives on the Scene ASSET, not a SceneObject
-
-There is no SceneObject named "Physics Root" to find and configure. The `physicsRootSettings` field is on the **Scene asset** in the Asset Browser. In `.virtual-scene.json`, look under `assets` for `"type": "Scene"` (the file is typically `Scene.scene`); the asset's id is the one you target with `asset-graphql.setProperty`. If you're hunting in the SceneObject tree, you'll never find it.
+`Physics.WorldSettingsAsset.create()` returns a fresh, unattached asset — setting gravity on it does nothing, and `Physics.getRootWorldSettings()` won't return it. Wire the root world at edit time with `actions/set-root-world-settings.ts`, or assign the asset to a `WorldComponent.worldSettings`.
 
 ## `getLayersCollidable` is on `WorldSettingsAsset`, not on the component
 
 Calling `world.getLayersCollidable(a, b)` or `body.getLayersCollidable(a, b)` throws "method not found". Pass through `worldSettings` first:
 
 ```ts
-const ws = world.worldSettings ?? Physics.getRootWorldSettings();
-const collides = ws?.getLayersCollidable(a, b);   // ws null until you assign a custom WorldSettingsAsset
+const ws = Physics.getRootWorldSettings();        // or worldComponent.worldSettings for a custom world
+const collides = ws?.getLayersCollidable(a, b);   // ws null if no WorldSettingsAsset is assigned
 ```
 
 Same goes for `setLayersCollidable` and `resetLayerCollisionMatrix`.

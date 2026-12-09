@@ -20,7 +20,7 @@ Spectacles OS v5.60.000 or later
 
 ### Setup Instructions
 
-To access the location API on Spectacles, you need to declare your Lens permission to use the RawLocationModule. For more information on how to declare permissions, refer to the [Permission Overview](https://developers.snap.com/spectacles/permission-privacy/overview) documentation.
+To access the location API on Spectacles, you need to declare your Lens permission to use the RawLocationModule. For more information on how to declare permissions, refer to the [Permission Overview](https://docs.lensstudio.com/publish/permissions-and-privacy/permissions-overview) documentation.
 
 ```javascript
 require('LensStudio:RawLocationModule');
@@ -28,9 +28,9 @@ require('LensStudio:RawLocationModule');
 
 ## Location and Heading
 
-Location can be retrieved through the [`LocationService` API](https://developers.snap.com/lens-studio/api/lens-scripting/classes/Built-In.LocationService.html). You can retrieve the user's current position through [`getCurrentPosition`](https://developers.snap.com/lens-studio/api/lens-scripting/classes/Built-In.LocationService.html#getcurrentposition), and their heading through [`onNorthAlignedOrientationUpdate`](https://developers.snap.com/lens-studio/api/lens-scripting/classes/Built-In.LocationService.html#onnorthalignedorientationupdate).
+Location can be retrieved through the [`LocationService` API](https://docs.lensstudio.com/api/lens-scripting/LocationService). You can retrieve the user's current position through [`getCurrentPosition`](https://docs.lensstudio.com/api/lens-scripting/LocationService#getcurrentposition), and their heading through [`onNorthAlignedOrientationUpdate`](https://docs.lensstudio.com/api/lens-scripting/LocationService#onnorthalignedorientationupdate).
 
-Make sure the right accuracy for your use case is selected using [`GeoLocationAccuracy`](https://developers.snap.com/lens-studio/api/lens-scripting/enums/Built-In.GeoLocationAccuracy.html).
+Make sure the right accuracy for your use case is selected using [`GeoLocationAccuracy`](https://docs.lensstudio.com/api/lens-scripting/GeoLocationAccuracy).
 
 > Heading accuracy improves as you walk around due to automatic calibration adjustments.
 
@@ -119,17 +119,17 @@ export class LocationExample extends BaseScriptComponent {
 
 Spectacles provides one template to assist in getting started with location services.
 
-The [Outdoor Navigation Template](https://github.com/Snapchat/Spectacles-Sample/tree/main/Outdoor%20Navigation) serves as an example for providing directions using location and heading information. It describes how to visualise content in a 2D map or AR view.
+The [Navigation Kit sample](https://github.com/specs-devs/samples/tree/main/Navigation%20Kit) serves as an example for providing directions using location and heading information. It shows content on a 2D map and as AR guidance.
 
 ### 2D Map
 
 The 2D map component provides functionality which includes zooming and scrolling of a 2D map, follow-me functionality, manual generation of pins, automatic points of interest generation using the Snap Places API, and simultaneous AR view content visualization. The Snap Places API allows developers to bring Snapchat map features into their Lenses, enabling interaction with nearby places.
 
-For using the [Snapchat Places API](https://developers.snap.com/lens-studio/features/remote-apis/snap-places-api), [Extended Permissions](https://developers.snap.com/spectacles/permission-privacy/extended-permissions) are required when combined with the Location Service for automatic pin generation.
+For using the [Snapchat Places API](https://docs.lensstudio.com/develop/capabilities/cloud-networking-and-storage/remote-apis/snap-places-api), [Extended Permissions](https://docs.lensstudio.com/publish/permissions-and-privacy/transparent-permission#extended-permissions) are required when combined with the Location Service for automatic pin generation.
 
 ### AR view
 
-The AR view visualizes points of interest in AR. It requires Navigation accuracy (which auto-activates the `FUSED_LOCATION` source and the 6DoF pose from lat/lon/altitude + north-aligned orientation). Implementation details are in the [Outdoor Navigation template](https://github.com/Snapchat/Spectacles-Sample/tree/main/Outdoor%20Navigation).
+The AR view visualizes points of interest in AR. It requires Navigation accuracy (which auto-activates the `FUSED_LOCATION` source and the 6DoF pose from lat/lon/altitude + north-aligned orientation). Implementation details are in the [Navigation Kit sample](https://github.com/specs-devs/samples/tree/main/Navigation%20Kit).
 
 ## Available Location Categories
 
@@ -141,7 +141,7 @@ When using the Snap Places API with location services, you can filter nearby pla
 
 ### Category Reference
 
-The following table lists all available location categories that can be used with the Places API. Use the **Category Name** values in your `showNearbyPlaces()` calls. The full category table is rendered from a separate data source and not included here — see the original docs at https://developers.snap.com/spectacles/about-spectacles-features/apis/location#category-reference for the complete list.
+The following table lists all available location categories that can be used with the Places API. Use the **Category Name** values in your `showNearbyPlaces()` calls. The full category table is rendered from a separate data source and not included here — see the docs at https://docs.lensstudio.com/develop/capabilities/ar/location-and-navigation/location#category-reference for the complete list.
 
 > You can combine multiple category names in a single call to `showNearbyPlaces()` to show different types of related places simultaneously. For example, `["Restaurant", "Café", "Bar"]` will show all food and beverage establishments.
 

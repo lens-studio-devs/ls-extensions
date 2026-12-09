@@ -1,6 +1,6 @@
 ---
 name: icon-selector
-description: Search curated Google Material Icons catalog to find the right icon for Specs UI, then import via IconSelector MCP tool. Use when building UI that needs icons.
+description: Find the right icon for Specs UI - from the SPECS Iconography set (Icons package) or the curated Material Icons catalog imported via the IconSelector MCP tool. Use when building UI that needs icons.
 user-invocable: true
 argument-hint: description of the icon needed — for example close button, settings gear, or play button
 ---
@@ -9,11 +9,32 @@ Copyright 2026 Specs Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-Search the curated catalog (`references/material-icons-curated.md`); return the exact name. If multiple icons fit, suggest 2-3 with brief reasoning.
+Two sources supply icons. Pick one per icon, then return the exact name (or path) and, if several fit, suggest 2-3 with brief reasoning.
 
-## Importing Icons
+| Source | Use when | Output |
+|---|---|---|
+| **`IconSelector` MCP tool** (Material Symbols; curated names in `references/material-icons-curated.md`) | Default for the build pipeline (its icon step and verification expect `Assets/Icons/<name>.png`), or when the glyph is not in the SPECS set. | `Assets/Icons/<name>.png` |
+| **`Icons` package** (SPECS Iconography, a fixed set of PNG textures) | The project already has Icons (UIKit 4.0 depends on it) and the installed catalog has the glyph. | A `Texture` input wired to the catalog texture (its package-relative path and asset UUID); never a `requireAsset` path into the package |
 
-**ALWAYS use the `IconSelector` Lens Studio MCP tool to import icons.** The tool rasterizes the Material Symbol to a PNG inside Lens Studio, imports it through the asset pipeline, generates the `.meta` file, and makes it available to `requireAsset()`.
+**No guessed names, from either source.** Use a name from the curated list or the
+installed `Icons` catalog, or the path `IconSelector` actually produced. A name that is
+in neither is a guess: it fails at load with `Failed to resolve dependency …`, and the
+compiler cannot catch it because `requireAsset` returns `any`. When nothing fits, use a text
+glyph, never a made-up path.
+
+## Using the Icons package
+
+Invoke [ensure-package-installed](../ensure-package-installed/SKILL.md) for `Icons` and
+follow its **Package documentation handoff** and evidence contract. Read the icon
+catalog it links before choosing a name, then only the topics the task needs. The package docs own the folder layout, the path
+form, how a texture is loaded, UIKit icon wiring and sizing, tinting, variants, and the
+optional Icon Atlas size optimisation. Confirm the name in the installed catalog (it can gain
+icons across versions) rather than from memory. UIKit control construction and initialization
+order belong to `/specs-build-ui`.
+
+## Importing Icons with the `IconSelector` tool
+
+**ALWAYS use the `IconSelector` Lens Studio MCP tool to import a Material icon** (never `curl` or a hand-written PNG). The tool rasterizes the Material Symbol to a PNG inside Lens Studio, imports it through the asset pipeline, generates the `.meta` file, and makes it available to `requireAsset()`.
 
 **FIRST — resolve the tool (once per session).** Tool naming, deferred schemas, and ask/spawn semantics: see `lens-studio-field-notes` Hard Rule 2 / Cross-runtime orchestration. Do not fall back to `curl` — files placed on disk without `.meta` files are invisible to Lens Studio and `requireAsset()` will fail.
 
@@ -33,35 +54,17 @@ Icons are imported to `Assets/Icons/<name>.png` automatically by the MCP tool.
 
 If an icon appears missing or corrupted after import, see `references/import-troubleshooting.md`.
 
-**If `IconSelector` itself fails or returns no usable asset** (after the one-retry gate in `lens-studio-field-notes` Hard Rule 5), do not re-issue the call repeatedly. Fall back to a text or emoji glyph on the element (or omit the icon), continue the build, and note the substitution in your report. Decide this from the tool result alone — never from an assumption about the runtime or environment. **Only `requireAsset` a path `IconSelector` actually produced** (it imports to `Assets/Icons/<name>.png`, loaded as `requireAsset("../Icons/<name>.png")`). **Never hand-type a package-catalog path such as `Icons.lspkg/Iconography/<Category>/<name>.png`** — those are guesses at the package's internal layout, fail at load with `Failed to resolve dependency …`, and the compiler cannot catch it because `requireAsset` returns `any`. A missing icon degrades to a text glyph, never to a guessed package path.
+**If `IconSelector` itself fails or returns no usable asset** (after the one-retry gate in `lens-studio-field-notes` Hard Rule 5), do not re-issue the call repeatedly. Fall back to a catalog icon from the installed `Icons` package if it is installed and has the glyph: report it as `{name, path, uuid, source: "package"}` (the package-relative path and the texture asset's UUID from the installed catalog) and hand it to a script only as a wired `Texture` input — the UI module declares `@input <name>Icon: Texture` and the bootstrap step wires the UUID by reference. `requireAsset` cannot load a path inside the packed `Icons` package; a script that tries fails at load. Otherwise fall back to a text or emoji glyph on the element (or omit the icon). Continue the build and note the substitution in your report. Decide this from the tool result alone — never from an assumption about the runtime or environment. **Only `requireAsset` a path `IconSelector` actually produced** (it imports to `Assets/Icons/<name>.png`, loaded as `requireAsset("../Icons/<name>.png")`).
 
-## Loading Icons in Code
+## Loading an imported icon in code
 
 ```typescript
 const MY_ICON: Texture = requireAsset("../Icons/icon_name.png") as Texture
 ```
 
-## Using Icons with UI Components
+## Using icons with UI components
 
-UIKit 4.0 API (`addContentToElement` from UIKit's `Scripts/Components/Content/ElementContentFactory`); button construction, themes and initialization order are owned by `/specs-build-ui` (`references/uikit-4.0.md`). Icon **size** is a live property on the returned `ElementContent` (one cm number), never a factory option — passing `leadingIconSize` to `addContentToElement` is a compile error.
-
-With ElementContent for labeled buttons or list items:
-
-```typescript
-const content = addContentToElement(obj, {text: "Settings", leadingIcon: MY_ICON})
-content.leadingIconSize = 2.8
-```
-
-For icon-only buttons, use the Round shape:
-
-```typescript
-button.setVariant({theme: "System3", shape: "Round", style: "Primary"})  // before init
-button.size = new vec3(6, 6, 1)
-button.initialize()
-const content = addContentToElement(obj, {leadingIcon: MY_ICON, iconLayout: "left"})
-content.leadingIconSize = 2.8
-```
-
-## SPECS Icons package (installed with UIKit 4.0)
-
-UIKit 4.0 requires the companion `Icons` package (SPECS Iconography 3.0 PNGs under `Iconography/<Category>/`). UIKit's built-in controls resolve it internally; its catalog paths are not a consumer contract. For any icon in your own content, import it with `IconSelector` (or fall back to a text glyph); never `requireAsset` a typed `Icons.lspkg/...` path or rely on Inspector drag-and-drop.
+Hand the loaded `Texture` to a UIKit control's content. The `Icons` package docs own the
+icon lines (`leadingIcon`, size, icon-only buttons, swapping); `/specs-build-ui` owns button
+construction, themes and initialization order. Do not copy either here. On-screen icon size and tint
+come from the UIKit content and theme, not from the texture.

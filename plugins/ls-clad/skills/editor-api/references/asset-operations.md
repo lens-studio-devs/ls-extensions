@@ -56,4 +56,4 @@ const top = assetManager.assets.filter(a => {
 
 ## Saving
 
-See `./project-operations.md` (or call the `SaveProject` MCP tool directly).
+See `./project-operations.md` → run `../scripts/save-project-safe.ts`.

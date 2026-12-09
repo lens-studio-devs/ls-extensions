@@ -24,6 +24,25 @@ if (!model) {
 const project = model.project;
 const scene = project.scene;
 
+// save() throws "asset operation in progress" while a GLB import settles; wait on the task barrier first.
+// Returns null on success, else the save error.
+async function saveAfterImports(): Promise<string | null> {
+  try {
+    const taskManager = pluginSystem.findInterface(Task.ITaskManager) as Task.ITaskManager;
+    if (!Editor.isNull(taskManager)) {
+      await taskManager.whenAllCompleted();
+    }
+  } catch (_e) {
+    // non-fatal; the save decides
+  }
+  try {
+    project.save();
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
 function findHolder(): Editor.Model.SceneObject | null {
   for (const r of scene.rootSceneObjects) {
     if (r.name === HOLDER_NAME) {
@@ -37,7 +56,11 @@ if (MODE === "teardown") {
   const existing = findHolder();
   if (existing) {
     existing.destroy();
-    project.save();
+  }
+  // Save even with no holder: a re-run must persist a destroy whose save failed.
+  const saveErr = await saveAfterImports();
+  if (saveErr) {
+    return { error: "save failed, re-run teardown: " + saveErr };
   }
   return { torn_down: existing != null };
 }
@@ -96,5 +119,8 @@ MESHES.forEach((m, i) => {
   probes.push({ name: m.name, probeName: obj.name, center, distance: distFor(m.aabbMaxCm) });
 });
 
-project.save();
+const saveErr = await saveAfterImports();
+if (saveErr) {
+  return { error: "save failed, re-run setup: " + saveErr };
+}
 return { probes };

@@ -11,7 +11,7 @@ General script-side debugging that applies to **any** Lens target. For Specs-sub
 
 | Error | Likely cause | Fix |
 |---|---|---|
-| `Cannot find module '<X>.lspkg/...'` | Package not in `Packages/` folder | Add the `.lspkg` package to the project's `Packages/` directory |
+| `Cannot find module '<X>.lspkg/...'` | Package not in `Packages/` folder | Install the package with `/ensure-package-installed <Package>` (it resolves the descriptor and dependencies), then read its installed README for the import path |
 | `Property X does not exist on type Y` | Wrong component type or missing cast | Re-check the `getComponent('Component.<Name>')` string; cast through `unknown` when bridging to a custom TS class |
 | `Object is possibly undefined` | Missing null check on `@input` or `getComponent` result | Guard with `if (!this.x) return` at the top of the consuming method |
 | `@component is not recognized` / decorator unknown | Lens Studio globals not in `tsconfig.json` lib | Verify `tsconfig.json` includes the Lens Studio globals reference |

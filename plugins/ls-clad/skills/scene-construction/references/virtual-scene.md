@@ -99,6 +99,7 @@ Native type:
 { "id": "$temp:ik", "name": "InteractionKit",
   "_prefab": "@asset:InteractionKit.lspkg/Prefabs/InteractionKit.prefab" }
 ```
+This shows the VirtualScene `@asset:` syntax only. Whether a scene needs a package prefab, its path, and how it must be configured come from the installed package README (`/ensure-package-installed <Package>`), not from this example.
 
 ### Physics Components
 Use bare type names without namespace:
@@ -218,7 +219,7 @@ Script `@input` properties require TypeScript to be compiled first. **Do NOT wir
 ```
 
 ### Between phases
-1. Write TypeScript via FileEditTool
+1. Write the TypeScript file with your Write or Edit tool
 2. RecompileTypeScriptTool
 
 ### Phase 2: Wire inputs

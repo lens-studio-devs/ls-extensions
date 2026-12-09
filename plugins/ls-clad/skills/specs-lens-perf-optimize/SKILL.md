@@ -54,7 +54,7 @@ Read `references/stop_conditions.md` for the arbitration order when multiple con
 
 ## 1. Preflight
 
-1. Verify MCP via `/check-mcp-connection`. Stop if down.
+1. Verify MCP with the liveness probe in [Hard Rule 6](../lens-studio-field-notes/SKILL.md). Stop if down.
 2. Verify `git status --porcelain` is empty. Stop with the path and `git status -s` output if not.
 3. Read `<attribution-dir>/{optimization_candidates.md, differential_attribution.csv, slice_deltas_vs_base.csv, metrics_compact.json}`. Stop if any is missing.
 4. Run `python3 scripts/parse_attribution.py <attribution-dir> --min-delta-ms <min-delta-ms>` (default `0.20`) to produce an ordered candidate list (`candidates.json` in the attribution dir). Each row: `{candidate_id, category, predicted_delta_ms, stage_label, top_slices[], recipe_hint, source_line}`.

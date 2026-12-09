@@ -13,7 +13,7 @@ Updates installed packages in a Lens Studio project to the latest available vers
 
 ## Background
 
-Lens Studio projects use `.lspkg` packages for libraries like InteractionKit (IK), UIKit (UIKit), and SyncKit (SSK). These packages are managed through the `Editor.IPackageRegistry` interface, which provides methods to check for and apply updates.
+Lens Studio projects use `.lspkg` packages for libraries like InteractionKit (IK), UIKit, and SyncKit. These packages are managed through the `Editor.IPackageRegistry` interface, which provides methods to check for and apply updates.
 
 > **Scope:** this skill is the task-level entry point for *updating* installed libraries. For the broader package toolkit — installing, unpacking, inspecting internals, and authoring `.lsc`/`.lspkg` packages — see [`lens-package-toolkit`](../lens-package-toolkit/SKILL.md).
 
@@ -23,7 +23,7 @@ There are two update mechanisms:
 
 2. **Version Selection from Asset Library** — Fetches the Asset Library afresh and selects a specific version (what the Package Manager's "Select Version" does). Use this when the user requests a specific version, or when `canPullUpdate` is `false` and a newer version may exist.
 
-> **Renamed packages (Lens Studio 5.25, 4.0.0).** A package under a legacy name (`SpectaclesInteractionKit`, `SpectaclesUIKit`, `SpectaclesSyncKit`, …) is on the pre-4.0 line. The update action never pulls updates for these (it reports them in `blockedLegacy`): an in-place update crashes Lens Studio. Tell the user the project is on the legacy line; move it to 4.0 only when they ask, with the migration in `/specs-package-renames` rule 5. After any update, check that each package is installed once.
+> **Renamed packages (Lens Studio 5.25, 4.0.0).** A package under a legacy name (`SpectaclesInteractionKit`, `SpectaclesUIKit`, `SpectaclesSyncKit`, …) is on the pre-4.0 line. The update action never pulls updates for these (it reports them in `blockedLegacy`): an in-place update crashes Lens Studio. Tell the user the project is on the legacy line and follow `/specs-package-renames` rule 5 (recommend migrating once per project; migrate only with approval). After any update, check that each package is installed once.
 
 ## Workflow
 
@@ -120,3 +120,4 @@ descriptor and fetches the matching Asset Library asset/resources immediately be
 - Asset Library searches require the user to be logged into their Snapchat account in Lens Studio. If searches fail with gRPC errors, suggest they log in via Menu Bar > My Lenses > Login.
 - Use a longer `ExecuteEditorCode` timeout (typically `timeoutMs: 300000`) for update loops and version selection; `selectVersionFromAssetLibrary` downloads from the CDN.
 - Always verify updates by re-listing packages (Step 3).
+- **An update invalidates remembered APIs.** For every package that changed version, re-read its installed README and linked `Docs/` (`/ensure-package-installed <Package>`) before touching code that uses it, and re-check imports and API status against the new version; the installed docs describe that exact revision, and an API remembered from the old version is not a fallback.

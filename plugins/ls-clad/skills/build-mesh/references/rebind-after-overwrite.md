@@ -67,11 +67,11 @@ try {
   }
 } catch (_e) { /* wrapper already a plain transform, or scale API absent — the primary fix is the plain-wrapper skeleton */ }
 
-// 4. Persist. The save lives on the PROJECT, not the model: `model.save()` does not exist,
-// and one measured build spent ~35s grepping editor.d.ts to rediscover this one line.
-model.project.save();
+// 4. Persist in a separate call (below): save() here races the GLB overwrite's import.
 return { rebound: created.name };
 ```
+
+Then save via `<skill-dir>/../editor-api/scripts/save-project-safe.ts` by `path`; re-run on `busy`; report `untitled` in the mesh `STEP_RESULT`.
 
 After the re-bind, confirm with one runtime-bounds read (non-zero extents) or a capture — and report each re-bind in the mesh `STEP_RESULT` so the orchestrator and audit know the placed instances are live.
 

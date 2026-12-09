@@ -13,6 +13,16 @@ SPDX-License-Identifier: Apache-2.0
 
 # Run LEAF in Preview
 
+Router for running Leaf scenarios. The editor-side mechanics (LeafPlugin, LEAF
+panel, MCP run capabilities, log reading) are owned here. What a scenario, a
+reserved `__leaf__*` run control, a timeout, or a diagnostic means is owned by
+the installed Leaf package: before interpreting any run result, run
+[`/specs-leaf-install-packages`](../specs-leaf-install-packages/SKILL.md)
+and follow `ensure-package-installed`'s **Package documentation handoff**: the
+installed README links the run controls, diagnostics for runs that fail after
+`run()` returns, and troubleshooting. Re-read the relevant topic before
+diagnosing and after context compaction.
+
 > **Prefer the `live-lens-tester`** for end-to-end LEAF workflows. The agent runs this skill after `specs-leaf-install-packages` and `specs-leaf-write-scenarios`. This skill can also be run standalone to re-run existing scenarios in preview.
 
 ## Prerequisites
@@ -37,7 +47,7 @@ If the call errors or the capability is unavailable, see the Prerequisites secti
 
 ## Step 3: List registered scenarios
 
-Invoke the LEAF scenario-list capability with no arguments. It returns an array of `{id, config}`. Each scenario has at least `__leaf__log_level` and `__leaf__timeout_secs` in its config; scenarios authored with custom parameters expose those too (e.g. `flight_path`, `rocket_speed`).
+Invoke the LEAF scenario-list capability with no arguments. It returns an array of `{id, config}`. The config holds the scenario's declared parameters (e.g. `flight_path`, `rocket_speed`) plus the package's reserved `__leaf__*` run controls; the installed components topic lists those keys and their defaults.
 
 If this call returns `"LEAF panel is not open"`, Step 2 didn't fully wire up the panel — re-check that the panel-open call succeeded.
 
@@ -60,7 +70,7 @@ For configurable scenarios, pass overrides via a `parameters` object — keys mu
 }
 ```
 
-The capability returns `{scenarioId, status}` where `status` is `"succeeded"` or `"failed"`. Default timeout is the scenario's `__leaf__timeout_secs` (typically 600s). Override it per call with `parameters: {__leaf__timeout_secs: "120"}`.
+The capability returns `{scenarioId, status}` where `status` is `"succeeded"` or `"failed"`. The scenario's `__leaf__timeout_secs` bounds the run (default in the installed components topic). Override it per call with `parameters: {__leaf__timeout_secs: "120"}`.
 
 To run multiple scenarios, issue scenario-run calls **serially** — wait for each call to return before starting the next. Do NOT batch them in a single message. Each scenario-run call resets the Lens scene before the run begins; if a second call is dispatched while a prior scenario is still executing, the prior scenario is aborted mid-run, the Lens never emits a pass / fail line for it, and the original scenario-run call eventually times out with a generic "operation timed out" error.
 
@@ -75,7 +85,8 @@ The scenario-run capability does not include an error message on a failure, and 
 3. **Read the log slice starting at the baseline offset** and search it (case-insensitive) for entries mentioning the scenario id, the words FAILED / PASSED / RUNS, and reset-related keywords. The Lens-side scenario manager is the source of truth; its pass / fail entries describe the actual outcome, while the LeafPlugin UI logger emits informational success / failure lines that can lag or fire incorrectly when a scenario is aborted. Look for one of three patterns:
    - **Explicit failure:** a scenario-manager FAILED entry for the id, followed by a matching "completed with failure" entry from the message handler. The error reason on the FAILED line is the verbatim cause.
    - **Aborted by scene reset:** a scenario-manager RUNS entry for the id, followed by context-reset / lens-reset entries and a fresh batch of scenario re-registrations — and no matching PASSED or FAILED entry for that id. That's the parallel-dispatch pitfall from Step 4; the scenario didn't fail on its own merits, it was killed mid-run.
-   - **Genuine hang:** a scenario-manager RUNS entry for the id with no subsequent PASSED or FAILED entry and no scene reset in between. The scenario is stuck on an await — usually an interactor or a sleep that never resolves.
+   - **Genuine hang:** a scenario-manager RUNS entry for the id with no subsequent PASSED or FAILED entry and no scene reset in between. The scenario is stuck on an await — usually an interactor or a sleep that never resolves. The installed cheat sheet and troubleshooting topic give the per-interactor timeout defaults and the usual causes (a disabled or collider-less target).
+   - **Failed after `run()` returned:** a FAILED entry reading `Failed interactions detected` although every assertion passed means an inverse-kinematics action recorded an error diagnostic. Read the report with the installed **diagnostics** topic; it is a finding about the Lens UI, not a flaky run.
 4. **Locate the scenario source** by searching `Assets/` for TypeScript/JavaScript files containing either `<scenario_id>` or the scenario's PascalCase class name, so you can map the failure to the offending line. The class is usually `@component` and extends `Scenario`; its `run()` body executes the steps in order, so the first action whose assertion or interactor matches the error is almost always the cause.
 5. **Report the verbatim error message** and the suspected line in the scenario. Do NOT auto-retry — flaky-looking failures often reproduce, and silent retries waste iteration time.
 
@@ -107,27 +118,8 @@ If a scenario fails or does not complete, do not retry automatically. Run Step 5
 
 Preview is not the end of the workflow when a device is connected. The LEAF MCP also exposes on-device capabilities — pushing the Lens to a connected device and running scenarios there. The `live-lens-tester` agent runs on-device scenarios by default whenever a device is connected (unless the user opts out); see its Workflow step 4.
 
-### On-device Step 1 (REQUIRED, do this FIRST): ensure the InternetModule require is present
+### On-device runs
 
-**On device the Lens must hold Internet permission or the LEAF bridge can never connect** — the plugin retries the connection indefinitely (hundreds to thousands of silent retries) and every on-device `scenario-list` / `scenario-run` call eventually times out with no status. A preview-only run does NOT need this, so it is easy to miss; you MUST check it before the first on-device call, not after a timeout.
-
-> **Temporary requirement.** This InternetModule require is only needed with the current platform/LEAF version. A future update will let the LEAF bridge connect without it, at which point this step can be dropped.
-
-Do this before pushing the Lens or listing/running any scenario on device:
-
-1. **Check `LeafIndex.ts`** (the test-owned index file, e.g. `Assets/**/LeafIndex.ts`) for a `require('LensStudio:InternetModule');` line at the top of the file.
-2. **If it is missing, add it** as the first statement in `LeafIndex.ts`, above the imports:
-   ```ts
-   require('LensStudio:InternetModule');
-   ```
-   Put it in the test-owned `LeafIndex.ts` — never in the user's Lens scripts. This is a temporary platform requirement and will not be needed in a future update once the platform no longer needs it.
-3. **Recompile via the MCP compile tool and confirm it succeeds** before pushing. Skipping the recompile means the pushed Lens still lacks the permission and the bridge still hangs.
-
-If an on-device `list`/`run` call has *already* timed out, this missing require is the most likely cause — check it before investigating the scenario, the network, or the device pairing.
-
-### On-device Step 2 onward
-
-Two more things to keep in mind for on-device runs:
-
-- **Same WiFi.** The computer running Lens Studio and the Specs must be on the **same WiFi network** for the push and the on-device run to connect. If the device isn't detected or the run times out with a connection error (and the InternetModule require from Step 1 is already in place), check the network next before blaming the scenario or Lens.
+Keep these in mind for on-device runs:
+- **Same WiFi.** The computer running Lens Studio and the Specs must be on the **same WiFi network** for the push and the on-device run to connect. If the device isn't detected or the run times out with a connection error, check the network before blaming the scenario or Lens.
 - **Reset hand-interactor state between runs.** Scenarios that drive a hand interactor (`LeafHandInteractor` / the inverse-kinematics interactor) leave the Lens in whatever state the last interaction produced. Before the next on-device run, reset it by **re-pushing the Lens via the LEAF MCP push/send-to-device capability** — a fresh push reloads the Lens clean, which is more reliable than manually unwinding interactor state.

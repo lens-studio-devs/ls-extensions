@@ -113,7 +113,7 @@ The final cleanup commit is intentional — it leaves a clean diff on the new br
 | Failure | Detection | Recovery |
 |---------|-----------|----------|
 | `BEGIN` marker found but no `END` | Pre-install scan | Surface to user; do not install over a half-installed extension. |
-| Install would duplicate an existing `scheduleFrameMarkers` | Grep for the function name | Skip install; assume the previous run left it in place; reuse. |
+| Install would duplicate an existing `scheduleFrameMarkers` | Search for the function name | Skip install; assume the previous run left it in place; reuse. |
 | Markers never fire in baseline run | `perf-attribution-runner` Phase 4 timeout | Stop. The harness didn't reach the marker offsets — likely the target script's trigger failed. Surface; user fixes harness inputs. |
 | Removal regex doesn't match | Phase 5 cleanup | Surface to user with the file path. User can hand-remove. The final report is still written. |
 

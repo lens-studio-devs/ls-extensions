@@ -4,8 +4,6 @@ description: "Runs Perfetto sweeps for /specs-lens-perf-optimize — captures ba
 model: inherit
 tools:
   - Read
-  - Glob
-  - Grep
   - Bash
   - Skill
   - ToolSearch

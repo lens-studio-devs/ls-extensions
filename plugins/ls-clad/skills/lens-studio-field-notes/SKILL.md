@@ -37,10 +37,11 @@ The canonical copies of the cross-cutting rules other ls-clad skills and agents 
 
 This plugin ships to Claude Code, Cursor, and Codex from one source. The orchestration primitives below differ per runtime — apply them by **intent**, not by the literal Claude tool name. (MCP tool naming is Hard Rule 2.) This is the canonical home; other skills/agents point here.
 
-- **Spawn a subagent.** If your runtime can spawn one, do so — Claude Code: `Agent({ subagent_type: "ls-clad:<name>" })` (plugin-qualified; the bare name fails to resolve); Cursor: its subagent facility; Codex: a generic spawn (e.g. `multi_agent_v1.spawn_agent`) given the agent's instructions — there is no typed `ls-clad:` interface there. **If named Markdown agents are unsupported**, read `ls-clad/agents/<name>.md` and pass its instructions to a general-purpose subagent. Run inline only when no supported subagent mechanism exists; this is not a missing install. Only treat a spawn failure as a bad install when the agent's source file is genuinely absent.
+- **Spawn a subagent.** If your runtime can spawn one, do so — Claude Code: `Agent({ subagent_type: "ls-clad:<name>" })` (plugin-qualified; the bare name fails to resolve); Cursor: its subagent facility; Codex: a generic spawn (e.g. `multi_agent_v1.spawn_agent`) given the agent's instructions — there is no typed `ls-clad:` interface there. **If named Markdown agents are unsupported**, read `../../agents/<name>.md` and pass its instructions to a general-purpose subagent. Run inline only when no supported subagent mechanism exists; this is not a missing install. Only treat a spawn failure as a bad install when the agent's source file is genuinely absent.
 - **Spawn several subagents at once.** Independent work must be dispatched as multiple spawn calls **in one assistant message** — that co-location is what makes them run concurrently; one spawn per message is serial. Claude Code permits nested spawns (three subagent layers below the main conversation by default), so being a subagent is not a reason to serialize; a subagent that must not delegate has `Agent` withheld from its `tools` list instead.
 - **Continue a long-running subagent.** Claude Code: `SendMessage({ to: <agentId> })` to reuse a spawned verifier/worker across turns (on failure, spawn fresh). Runtimes without a persistent-subagent-session facility: spawn fresh each time, or run the agent's procedure inline.
-- **Invoke a skill.** Claude Code: the `Skill` tool / `/<skill-name>` (plugin-qualified `ls-clad:<skill>`); otherwise read `ls-clad/skills/<skill>/SKILL.md` and follow it inline.
+- **Invoke a skill.** Claude Code: the `Skill` tool / `/<skill-name>` (plugin-qualified `ls-clad:<skill>`); otherwise read `../<skill>/SKILL.md` and follow it inline.
+- **Resolve a plugin file path.** A relative path in a skill file (`references/x.md`, `../lens-api/references/conventions.md`) starts from the folder of the file that cites it. Resolve it against that folder and pass the absolute path to a tool that needs one (`ExecuteEditorCode` `path`, a shell command). `<skill-dir>` is the citing skill's directory (the folder that holds its `SKILL.md`). `<ls-clad>` is the plugin root: two levels above the directory of any ls-clad skill you have loaded. Read a cited file at its resolved path before searching for it.
 - **Ask the user.** Present a *blocking* choice with your runtime's ask facility and wait — Claude Code: `AskUserQuestion` (blocking); Cursor: its ask tool (non-blocking — end your turn and wait yourself; it does not recognize the literal `AskUserQuestion`); Codex: an ask tool in Plan mode only (`codex exec` is non-interactive). Block **only when no human can answer in this run at all** — never merely because the literal symbol is absent.
 - **Show progress.** Claude Code: `TaskCreate`/`TaskUpdate`; runtimes without a task facility: terse inline per-phase status lines. The requirement is *visible progress*, not the specific tool.
 
@@ -63,9 +64,19 @@ Verification runs **inline in the main agent** — the point is multimodal judgm
 1. **Anything animated** — capture at 2+ timestamps, never one frame.
 2. **Heavy scenes** — one perf sanity probe: texture sizes, material/mesh counts via `asset-graphql` queries.
 3. **Movement/flight paths** — sanity-check against scene bounds with `GetBoundingBox`, not just the visible frame.
-4. **Silent-failure classes no screenshot reveals** — property writes in `onAwake`, hand-written `.mat` YAML, CW winding. Grep for these.
+4. **Silent-failure classes no screenshot reveals** — property writes in `onAwake`, hand-written `.mat` YAML, CW winding. Search the project for these.
 
 **Capture hygiene.** Frame the object under test. Never re-read a stale capture after the scene has changed — capture again.
+
+### Protect a build that already passes
+
+Once every requested feature is written and the type-check (step 1 of the loop above) is clean, apply these rules to each later edit until the build is delivered. Before that point, fix errors forward.
+
+- **Snapshot:** copy the scripts to a temporary directory outside the project at that point, and again each time another check turns green.
+- **Re-run and restore:** after each edit, re-run every check the task provides, including any render or lint command from the task or harness. Judge a runtime error by a fresh `RunAndCollectLogsTool` call, not by its timestamp (see [`lens-log-analysis`](../lens-log-analysis/SKILL.md)). When a check turns red, copy the saved scripts back and recompile before debugging forward.
+- **Lint WARNs:** do not restructure working code to clear a WARN. Clear it only with a small edit that keeps the behavior the same, or list it in the report. For code that already passes, this overrides the module-scope `requireAsset` rule in [`lens-api`](../lens-api/SKILL.md) "Common Gotchas"; follow that rule when writing new code.
+- **Stop:** after the limit the task sets (about three cycles on one error when it sets none), restore the saved scripts and report the error.
+- **Cache:** never delete `Cache/TypeScript/`. Retry the recompile once, then report the error.
 
 ## Definition of done (Specs builds)
 
@@ -89,9 +100,19 @@ Before writing against any unfamiliar Lens Studio API, grep `Support/StudioLib.d
 
 For a separately versioned package, use the skill that owns it (for example UIKit:
 `/specs-build-ui`, Sync Kit: `/specs-sync-kit`, renamed 4.0 packages:
-`/specs-package-renames`) and confirm every symbol in the installed declarations
-under `Cache/TypeScript/Src/Packages`. Never substitute behavior remembered from
-another package revision.
+`/specs-package-renames`); its installed docs come through
+`ensure-package-installed`'s **Package documentation handoff**. Never substitute
+behavior remembered from another package revision.
+
+## Where docs, samples and packages live
+
+- **Docs:** <https://docs.lensstudio.com> for guides, <https://docs.lensstudio.com/api> for the API reference.
+- **SPECS samples:** <https://github.com/specs-devs/samples>.
+- **SPECS packages:** the package catalog (`ls-clad:specs-package-catalog`); their public source is <https://github.com/specs-devs/packages>.
+
+Take every docs or repository URL from this list, from a skill, or from an installed package's docs — never type one from memory. When a docs snippet names a sample without linking it, look for it in `specs-devs/samples`. If it is not there, no such sample exists: say so and build from the docs.
+
+**SnapML on SPECS:** there is no SnapML sample or package. The docs at <https://docs.lensstudio.com/develop/capabilities/snapml/ml-overview> and the `MLComponent` types in the project's `.d.ts` are the only references.
 
 ## Scene & Asset Tools
 
@@ -179,7 +200,7 @@ Invoke these skills **during planning, not just execution** — they document re
 
 Project target, camera tracking mode, and preview simulation input are platform-dependent and must match the Lens's intent **before** you preview — defaults are frequently wrong, and a wrong default yields a build that looks fine in the editor but does nothing in preview. Don't hand-roll these; run the platform init skill:
 
-- **Specs** → `specs-project-init` (auto-fixes Spectacles target, Perspective + `DeviceTracking` World, Specs preview device).
+- **Specs** → `specs-project-init` (auto-fixes Specs target, Perspective + `DeviceTracking` World, Specs preview device).
 - **Snapchat** → `snapchat-project-init` (inline checklist: tracking mode, preview input, target — each inferred from what the Lens does).
 
 For a full guided build (not just setup), `lens-studio-router` hands off to the platform's builder — Specs invokes the `specs-build-experience` skill (a step-decomposed orchestrator that spawns fresh `ls-clad:step-*` agents per pipeline step; the single-agent `specs-experience-builder` is retained only as an opt-in whole-build fallback), Snapchat spawns the `snapchat-experience-builder` agent — each running the matching init skill above as part of its pipeline.

@@ -10,6 +10,10 @@ SPDX-License-Identifier: Apache-2.0
 
 # Custom Locations — Real-World Location AR
 
+For wearer-created persistent areas, use
+[specs-spatial-anchors](../specs-spatial-anchors/SKILL.md) (native anchors, with the
+`AnchorExamples` package for named areas). This workflow targets published location scans.
+
 **Requirements:** Lens Studio v5.15.4+, Snap OS v5.64+, Specs App v0.64+. The
 **Custom Locations** Lens (in *All Lenses* on the device) is used to scan and publish.
 
@@ -23,7 +27,7 @@ has scanned yet. Everything else an agent can do — including creating the loca
 | Mint a **new** Location ID for a **new** space | **User, on device** | Custom Locations Lens — the only device-bound step |
 | Get a `LocationAsset` into the project + set its Location ID | **Agent** *(or user in UI)* | `asset-graphql` / Editor-API `createNativeAsset` + set `locationId` |
 | Add `LocatedAtComponent`, set its `Location`, parent + position content | **Agent** | scene-graphql / VirtualScene |
-| Write/attach scripts, hide the mesh on device, activation logic, groups | **Agent** | the reference scripts below |
+| Proximity activation, listeners, hide the mesh on device, groups | **Agent** | the `CustomLocations` package (see *Content activation*) |
 
 You do **not** need to scan to develop — published locations are public and reusable by ID (see
 *Develop without your own scan*). Don't call a Custom Location Lens "done" until a **real**
@@ -35,7 +39,7 @@ Location ID is wired (a fresh scan, or a reused published one) and its mesh has 
 
 1. **User** scans on device → publishes → gets a Location ID (Step 1).
 2. **Agent** creates a `LocationAsset` + wires `LocatedAtComponent` (Step 2), parents content under
-   that node (Step 3), adds activation + mesh-hiding scripts.
+   that node (Step 3), adds activation + mesh hiding from the `CustomLocations` package.
 3. **Agent + user** test in the editor (camera-approach mock) → publish the Lens.
 
 ---
@@ -141,23 +145,13 @@ World
 ## Runtime — the `LocatedAtComponent` lifecycle
 
 Content does not appear the instant the Lens starts. The device must first **localize** —
-recognize where it is inside the scanned space. Drive everything off these events
-(get the component with `sceneObject.getComponent("LocatedAtComponent")`):
-
-| Member | Type | Meaning |
-|--------|------|---------|
-| `onReady` | event | Location asset loaded, component initialized |
-| `onCanTrack` | event | User is within range; tracking can begin |
-| `onCannotTrack` | event | User moved out of range |
-| `onFound` | event | **Localized** — content is now anchored to the real world |
-| `onLost` | event | Tracking lost after being found |
-| `onError` | event | Asset failed to load / track (bad or expired ID, no internet) |
-| `proximityStatus` | `LocationProximityStatus` | `Unknown(0)` / `WithinRange(1)` / `OutOfRange(2)` |
-| `distanceToLocation` | number (readonly) | Distance to the location once known |
-| `location` | `LocationAsset` | The anchor asset |
+recognize where it is inside the scanned space. Drive everything off the native
+`LocatedAtComponent` events (get it with `sceneObject.getComponent("LocatedAtComponent")`; the
+installed `StudioLib.d.ts` owns the full member list).
 
 Healthy on-device sequence: **`onReady` → `onCanTrack` → `onFound`**. Gate "show content"
-on `onFound`, never on `OnStartEvent`.
+on `onFound`, never on `OnStartEvent`. `onError` means the asset failed to load or track (bad or
+expired ID, no internet).
 
 ### The editor-vs-device rule (most common mistake)
 
@@ -174,36 +168,23 @@ content, while on device it waits for the real `onFound`.
 
 ---
 
-## Content activation framework
+## Content activation — use the `CustomLocations` package
 
-Separates *deciding when the user is present* from *what each piece of content does about it*
-(shipped by the official Custom Locations template; in the 4.0 `CustomLocations` package the activator is named `ActivateWhenInCameraView` and the mesh hider `DeactivateLocationMeshOnDevice` — the reference scripts below keep the names `LocationActivator` / `HideLocationMeshOnDevice`):
+Separate *deciding when the user is present* from *what each piece of content does about it*.
+The `CustomLocations` package ships this: a proximity/frustum activator on the
+`LocatedAtComponent` node, a listener interface with scale-in and audio implementations, scan-mesh
+hiding on device, and an optional status panel.
 
-- **`LocatedObject`** — an interface with `localize()` / `activate()` / `deactivate()`.
-- **`LocationActivator`** — attach to the `LocatedAtComponent` node. It listens for `onFound`,
-  then each frame measures the horizontal camera-to-center distance and checks
-  `camera.isSphereVisible(center, radius)`; it calls `activate()` / `deactivate()` on a list of
-  listeners (with hysteresis so content doesn't flicker at the boundary). Includes the
-  `isEditor()` branch.
-- **Listeners** implement `LocatedObject`: `ScaleInLocatedObject` (scale content in/out),
-  `AudioLocatedObject` (play/stop a sound), or your own.
+Invoke [ensure-package-installed](../ensure-package-installed/SKILL.md) for
+`CustomLocations` and follow its **Package documentation handoff**. Read the
+installed activation and mesh-visibility topics before wiring this flow.
 
-Drop-in, dependency-free reference implementations (standard `createEvent`/`getComponent`
-idioms — no extra packages):
+For a **single anchored object with no proximity logic**, skip the package — parent it under the
+Custom Location node and (optionally) enable it on `onFound`.
 
-- `resources/scripts/LocatedObject.ts`
-- `resources/scripts/LocationActivator.ts`
-- `resources/scripts/ScaleInLocatedObject.ts`
-- `resources/scripts/AudioLocatedObject.ts`
-- `resources/scripts/LocationStatusLogger.ts` — logs the full lifecycle; attach to diagnose
-  localization failures on device.
-
-**Wiring:** on the `LocatedAtComponent` node, add `LocationActivator`; set `camera`, an optional
-`centerReference`, and add the `ScaleInLocatedObject` / `AudioLocatedObject` instances to its
-`listeners` array. Each listener points at the content it controls.
-
-For a **single anchored object with no proximity logic**, you don't need the framework — just
-parent it under the Custom Location node and (optionally) enable it on `onFound`.
+To diagnose localization on device without the package, attach
+`resources/scripts/LocationStatusLogger.ts` (dependency-free; logs every `LocatedAtComponent`
+event) to the Custom Location node.
 
 ---
 
@@ -222,9 +203,8 @@ one carrying the `LocatedAtComponent`), kept at transform **(0, 0, 0)**. Then hi
 ## Hide the scan mesh on device
 
 The colored mesh must not ship as a visual. Disable it on device while keeping it in the editor
-for placement. Use `resources/scripts/HideLocationMeshOnDevice.ts` — attach to the parent of the
-Custom Location node(s); on device it sets each child `LocatedAtComponent`'s `RenderMeshVisual`
-`enabled = false`, and no-ops in the editor.
+for placement — use the `CustomLocations` package's mesh-visibility component, placed where its
+installed README says.
 
 ---
 
@@ -251,8 +231,8 @@ LocationRoot
 - `hintUserPosition(groupLocalPosition: vec3)` lets you bias which member is tried first when you
   already know roughly where the user is (overrides the editor's initial-trackable choice for the
   session).
-- Attach one `LocationActivator` per child `LocatedAtComponent` node, and put
-  `HideLocationMeshOnDevice` on the group node so all member meshes hide on device.
+- Wire one package activator per child `LocatedAtComponent` node and the package's mesh-hiding
+  component on the group node, as the installed `CustomLocations` docs describe.
 
 ---
 
@@ -272,18 +252,16 @@ When users can't localize from certain angles, add viewpoints without rebuilding
 ## Multiplayer (Connected Lenses)
 
 Custom Locations combine with **SyncKit** for shared, colocated experiences pinned to a
-real place. That integration is owned by the **`specs-sync-kit`** skill — load it for the full setup.
-Key differences to know up front:
+real place. The SyncKit wiring (where the `Location` asset goes, session and landmark
+settings, content placement) is owned by the **`specs-sync-kit`** skill and the installed
+SyncKit documentation: load it for the setup. What stays true here:
 
-- Place the **`Location` asset** on the `LocatedAtComponent` of the SyncKit prefab's
-  **`ColocatedWorld [CONFIGURE_ME]`** SceneObject (not a standalone Custom Location node); synced
-  content lives under `ColocatedWorld [CONFIGURE_ME] / EnableOnReady`.
-- `SessionController [CONFIGURE_ME]` → **Skip Custom Landmark In Lens Studio** (on by default) makes
-  SyncKit's session flow treat the location as found in the editor. It does not fire
-  `LocatedAtComponent.onFound`, so your own `onFound`-gated content still needs the `isEditor()` branch.
-- The Connected-Lens origin is the scan's mapped origin, not the device — add the **Location Mesh
-  + Location Material** render setup (see *Show the scanned mesh*) kept at transform (0, 0, 0) to
-  position content accurately.
+- `SessionController`'s skip-landmark option makes SyncKit's session flow treat the
+  location as found in the editor. It does not fire `LocatedAtComponent.onFound`, so your
+  own `onFound`-gated content still needs the `isEditor()` branch.
+- The Connected-Lens origin is the scan's mapped origin, not the device's: add the
+  **Location Mesh + Location Material** render setup (see *Show the scanned mesh*) kept at
+  transform (0, 0, 0) to position content accurately.
 - **Custom Location *Group* is not supported** in Connected Lenses — single location only.
 
 ---
@@ -293,11 +271,10 @@ Key differences to know up front:
 | Symptom | Likely cause / fix |
 |---------|--------------------|
 | Nothing shows in the editor | Content gated on `onFound`, which never fires in-editor. Add the `global.deviceInfoSystem.isEditor()` branch. |
-| Content never appears on device | Device isn't localizing. Attach `LocationStatusLogger`; if you only see `onReady` (no `onCanTrack`/`onFound`), the user is out of range or the scan lacks viewpoints from that angle — add an incremental scan. |
+| Content never appears on device | Device isn't localizing. Attach `resources/scripts/LocationStatusLogger.ts`; if you only see `onReady` (no `onCanTrack`/`onFound`), the user is out of range or the scan lacks viewpoints from that angle — add an incremental scan. |
 | `onError` fires | Bad/expired Location ID, or no internet (the asset downloads at runtime). Re-check the ID and connectivity. |
 | Content is misaligned in the real world | The location-mesh SceneObject was moved off (0, 0, 0), or content was parented outside the `LocatedAtComponent` node. |
-| Scan mesh visible to users | `HideLocationMeshOnDevice` not attached, or attached to the wrong node (must be the parent of the `LocatedAtComponent` child(ren)). |
-| Content flickers at the boundary | Increase `deactivateMultiplier` on `LocationActivator` to widen the hysteresis gap. |
+| Scan mesh visible to users or content flickers at the boundary | Follow the installed `CustomLocations` troubleshooting topic. |
 
 ---
 

@@ -37,7 +37,7 @@ export class KeyboardController extends BaseScriptComponent {
 
     const options = new TextInputSystem.KeyboardOptions()
     options.enablePreview = true                               // show typed text preview above keyboard
-    options.keyboardType = TextInputSystem.KeyboardType.Text  // Text | Num | Url | Phone | Password | Pin
+    options.keyboardType = TextInputSystem.KeyboardType.Text  // Text | Num | Phone | Url | Password | Pin | Email
     options.returnKeyType = TextInputSystem.ReturnKeyType.Done
 
     // Callbacks are set on options, NOT on global.textInputSystem
@@ -85,6 +85,7 @@ export class KeyboardController extends BaseScriptComponent {
 | `TextInputSystem.KeyboardType.Phone` | Phone numbers |
 | `TextInputSystem.KeyboardType.Password` | Password (wearable only) |
 | `TextInputSystem.KeyboardType.Pin` | PIN entry (wearable only) |
+| `TextInputSystem.KeyboardType.Email` | Email addresses |
 
 ---
 
@@ -106,35 +107,22 @@ export class KeyboardController extends BaseScriptComponent {
 
 ## TextInputSystem Methods
 
-`requestKeyboard(options)` and `dismissKeyboard()` are shown in the class example above. Additional methods: `setEditingPosition(pos)` and `setSelectedTextRange(range: vec2)`.
+`requestKeyboard(options)` and `dismissKeyboard()` are shown in the class example above. Additional methods: `setEditingPosition(position: number)`, `setSelectedTextRange(range: vec2)` and (Specs, Lens Scripting 365+) `updateText(update)`, which only has an effect while the keyboard is shown.
 
 ---
 
-## With IK TextInputField (UIKit)
+## Styled text fields (UIKit)
 
-For fully styled text input boxes, use UIKit's `TextInputField` — it
-manages the on-screen keyboard for you (opens on focus, closes on blur), so you
-don't drive the keyboard directly. UIKit 4.0:
+Prefer UIKit's `TextInputField` / `TextInputArea` for styled text boxes: they open the
+keyboard on focus and close it on blur, so you do not drive `TextInputSystem` yourself.
+Their construction, sizing, events and initialization order are UIKit package API: route to
+`/specs-build-ui` (which loads the installed UIKit docs). Drive `TextInputSystem` directly
+only for a custom input surface that is not a UIKit field.
 
-```ts
-import {TextInputField} from "UIKit.lspkg/Scripts/Components/TextInputField/TextInputField"
-
-const field = object.createComponent(TextInputField.getTypeName()) as TextInputField
-field.placeholderText = "Name"
-field.actionSlot = "none"                     // or "voiceInput"
-field.onInitialized.add(() => {
-  field.fontSize = 44
-  field.onReturnKeyPressed.add((text) => submit(text))
-  field.onTextChanged.add((text) => preview(text))
-})
-```
-
-Set sizing and subscribe in `onInitialized`; read the current value from `field.text`.
-
-> A `TextInputField` **does** receive keystrokes under SPECS 27 Preview
-> simulation via the hardware keyboard (a keyboard-simulation placeholder appears
-> in place of the on-screen AR keyboard). Verified in LS 5.25 — typed text
-> registered in the field.
+Preview simulation applies to UIKit fields too: hardware-keyboard typing registers in the
+field under SPECS 27 simulation (verified in LS 5.25 against `TextInputField`). The UIKit
+troubleshooting topic currently says Preview may not route keystrokes; if a field stays empty
+in Preview, test on device before treating it as a wiring bug.
 
 ---
 

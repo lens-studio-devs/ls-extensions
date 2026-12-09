@@ -88,7 +88,7 @@ mutation {
 
 Use `Normal` for alpha blend and `Add` for additive; reading `blendMode` back returns its full `options` list and default, and the members live in the `Editor.Assets.BlendMode` enum — prefer the symbolic names. Set `passInfos.0.depthWrite` (BOOLEAN) **false** for transparent surfaces, **true** for opaque/cutout. This is the single most common "I set alpha but it's still solid" failure in editor-side scene builds.
 
-(Runtime Lens scripts use the opposite handle: `mat.mainPass.blendMode = BlendMode.Normal` — see `lens-api/references/materials-shaders.md`. The `passInfos` (editor) / `mainPass` (runtime) split is the same Editor-vs-Runtime divide as the `baseColor` row in the table below.)
+(Runtime Lens scripts use the opposite handle: `mat.mainPass.blendMode = BlendMode.Normal` — see `../lens-api/references/materials-shaders.md`. The `passInfos` (editor) / `mainPass` (runtime) split is the same Editor-vs-Runtime divide as the `baseColor` row in the table below.)
 
 ## UberPBR gotchas (pink / white / black / dim / invisible surfaces)
 
@@ -140,7 +140,7 @@ There are two completely different APIs for working with materials. Using the wr
 |---|---|---|
 | Set color | `setProperty(propertyPath: "passInfos.0.baseColor")` | `mat.mainPass.baseColor = new vec4(...)` |
 | Where it runs | Scene construction tools, ExecuteEditorCode | TypeScript Lens scripts (.ts files) |
-| Documented in | This skill | `lens-api/references/materials-shaders.md` |
+| Documented in | This skill | `../lens-api/references/materials-shaders.md` |
 
 `mat.mainPass.baseColor` is **runtime API only** — it does not work in ExecuteEditorCode or GraphQL. The `passInfos.0.baseColor` path is for GraphQL/Editor API only — it does not work in Lens scripts.
 

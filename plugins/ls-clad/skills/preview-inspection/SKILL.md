@@ -11,11 +11,19 @@ SPDX-License-Identifier: Apache-2.0
 
 Inspect the Lens Studio preview via `QueryRuntimeSceneTool` and `CaptureRuntimeViewTool` — see Tools below.
 
-**Scope:** Both tools work on any Lens Studio preview — Specs or Snapchat Lenses. No IK dependency. The companion `specs-preview-interaction` skill covers driving the scene with hand actions and is Specs-only.
+**Scope:** Both tools work on any Lens Studio preview — Specs or Snapchat Lenses. No InteractionKit dependency (the package has no dependencies). The companion `specs-preview-interaction` skill covers driving the scene with hand actions and is Specs-only.
 
-**Lens-side setup:** The preview tools install the `AiPreviewAgentInspect.lspkg` package and its `AgentInspectScript` component automatically. If queries still time out with `NO_PREVIEW`, check that the component is on a SceneObject.
+## Package docs (lens-side bridge)
 
-**Verification surfaces:**
+These tools talk to the `AiPreviewAgentInspect` package running inside the Lens. This skill owns the tool surface (GraphQL recipes, capture choices, preview routing, verification). The installed package owns the lens-side contract: how the bridge is installed and wired, the registered component readers and their properties, filter and projection semantics, capture framing, error reasons, and the removal rule. The preview tools install the package and its `AgentInspectScript` automatically, so you normally never open the docs; do so when:
+
+- a query or capture times out (`TIMEOUT` / `NO_PREVIEW`), answers `unknown_command`, or a handler object disappears or doubles;
+- you install or debug the bridge by hand;
+- you need a readable property, a reader name, or an error `reason` this skill does not list.
+
+Then invoke `/ensure-package-installed AiPreviewAgentInspect`, read the returned installed README in full, and follow its `Docs/` links (cheat sheet first; **components** for readers and wire types; **troubleshooting** for timeouts, duplicates, and empty captures). Re-read the relevant topic before acting and after context compaction, and report any documentation gap. The package is Preview-only and must not ship in a published experience; the installed cheat sheet owns that rule.
+
+## Verification surfaces
 
 - **Editor-time / authored** (this `.esproj` is configured correctly): `@input` bindings, `scriptAsset` UUIDs, `requireAsset` paths, asset library entries, authored components and transforms. Verified via `scene-graphql` / `asset-graphql` / Editor API (`ExecuteEditorCode`).
 - **Live runtime** (the Lens actually does the right thing when it runs): resolved JS object references, runtime-spawned components (e.g. UIKit `Interactable`, runtime audio children, material clones), current property values, post-interaction state. Verified via **this skill** + `RunAndCollectLogsTool` + `CaptureRuntimeViewTool`.
@@ -64,30 +72,22 @@ All scene queries go through `QueryRuntimeSceneTool` with a GraphQL string. Pass
 
 Build a mental model of the scene by composing GraphQL queries through `QueryRuntimeSceneTool`. Cheap fields (`summary`) are always free; lazy fields (`transform`, `bounds`, `components`, `parent`, `children`) require explicit selection. See the Quick Reference table above for all query patterns.
 
-### Synthetic component types — the IK / UIKit pattern
+### Synthetic component types — the InteractionKit / UIKit pattern
 
-Many IK and UIKit behaviors aren't built-in component types — they're ScriptComponents whose script asset is named after the behavior (`Interactable`, `InteractableManipulation`, `InteractableColorFeedback`, UIKit `Button`). `componentTypes` and `presentComponents` surface those script-asset names alongside real types, and `hasComponents` matches them:
+Many InteractionKit and UIKit behaviors aren't built-in component types — they're ScriptComponents whose script asset is named after the behavior (`Interactable`, `InteractableManipulation`, `InteractableColorFeedback`, UIKit `Button`). `componentTypes` and `presentComponents` surface those script-asset names alongside real types, and `hasComponents` matches them:
 
 - `{ sceneObjects(filter: {hasComponents: ["Button"]}) { matches { summary } } }` — finds every UIKit `Button` in the scene
 - `{ sceneObjects(filter: {hasComponents: ["Interactable", "Switch"]}) { matches { summary } } }` — AND-combine literal types with synthetics
 
-**Caveat:** synthetic names work in `hasComponents` but **not** in `property` filter (which requires a registered reader). To filter ScriptComponents by their script-asset name, use the registered `ScriptComponent` reader: `property: { componentType: "ScriptComponent", propertyName: "scriptAsset", operator: EQUALS, value: "Button" }`. The predicate iterates all ScriptComponents on each object, so it correctly finds Buttons regardless of script attachment order.
+**Caveat:** `hasComponents` matches any component, but a `property` filter needs a registered reader (the installed **components** topic lists them and their properties). To filter ScriptComponents by script-asset name, use the registered `ScriptComponent` reader: `property: { componentType: "ScriptComponent", propertyName: "scriptAsset", operator: EQUALS, value: "Button" }`. The predicate iterates all ScriptComponents on each object, so it finds Buttons regardless of script attachment order.
 
 ### Multi-component reads
 
-An IK Interactable typically has 2-5 ScriptComponents on the same SceneObject (e.g. `Interactable` + UIKit `Button`, or `Interactable` + `InteractableAudioFeedback` + `InteractableColorFeedback`). `components { type properties }` returns **all** of them, distinguished by `properties.scriptAsset`. Don't assume one entry per type.
+An InteractionKit Interactable typically has 2-5 ScriptComponents on the same SceneObject (e.g. `Interactable` + UIKit `Button`, or `Interactable` + `InteractableAudioFeedback` + `InteractableColorFeedback`). `components { type properties }` returns **all** of them, distinguished by `properties.scriptAsset`. Don't assume one entry per type.
 
 ### Property operators
 
-`property` filter accepts five operators (passed as enum values, no quotes):
-
-| Operator | Applies to | Behavior |
-|----------|------------|----------|
-| `EQUALS` | any | Strict equality. |
-| `CONTAINS` | strings | Case-insensitive substring match. String values only. |
-| `GT` | numbers | Greater-than. Numeric values only. |
-| `LT` | numbers | Less-than. Numeric values only. |
-| `EXISTS` | any | The property is present. `value` is not required. |
+The operator names are in the installed **components** topic (pass them as enum values, no quotes). The matching semantics are not documented there, so they are kept here (verified against the package source): `CONTAINS` is a case-insensitive substring match on string values only; `GT` and `LT` compare numbers only; `EQUALS` is strict (objects compare by JSON); `EXISTS` needs no `value`.
 
 **Type-mismatch behavior:** when an operator is used against a property of an incompatible type (e.g. `GT` against a string, `CONTAINS` against a number), the predicate **silently returns `false` for that object** rather than throwing — so the match list is empty and `filterBreakdown.afterProperty` is 0. This is by design (lets you compose filters across mixed-type readers without errors) but means an empty result doesn't necessarily indicate "no matches" — it can also mean "operator/type mismatch." If you suspect a type mismatch, use `EXISTS` first to confirm the property is present, then check its actual type via a `components { properties }` projection.
 
@@ -111,12 +111,12 @@ GraphQL errors carry a stable `extensions.code` for branching:
 
 | Code | Meaning | Recovery |
 |------|---------|----------|
-| `UNKNOWN_COMPONENT` | property filter targets an unregistered reader | `extensions.registered` lists valid names |
+| `UNKNOWN_COMPONENT` | property filter targets an unregistered reader | `extensions.registered` lists valid names (also in the installed components topic) |
 | `UNKNOWN_PROPERTY` | reader exists but propertyName is unknown | `extensions.availableProperties` lists what the reader exposes |
 | `NOT_FOUND` | `descendantOf` uniqueId not in scene | re-query for a fresh uniqueId |
 | `INVALID_FILTER` | `sceneObjects` called without any predicate | use `sceneRoots` for unfiltered top-level walks |
 | `INVALID_PARAMS` | bad `limit`, or `sortBy: DISTANCE` without `nearPoint` | follow the message |
-| `TIMEOUT` / `NO_PREVIEW` | bridge problem | retry, ensure preview is open and AgentInspectScript is wired |
+| `TIMEOUT` / `NO_PREVIEW` | bridge problem | ensure the preview is open and running, then follow the installed troubleshooting topic (paused preview, missing or duplicate `AgentInspectScript`) |
 | `INTERNAL_ERROR` | unexpected Lens-side exception | report; not retryable |
 
 ## Capture
@@ -125,12 +125,14 @@ GraphQL errors carry a stable `extensions.code` for branching:
 
 | Mode | When | What you control |
 |---|---|---|
-| **Object mode** | `uniqueIds: ["..."]` is non-empty | Camera auto-frames the combined bounding box. `viewAngle` is *object-relative* for a single uniqueId (so `front` means the front of that object); world-aligned for multi-id framing. `isolate: true` hides every other scene object so nothing occludes the targets. `distance` adds extra padding around the box (cm). |
-| **Scene mode** | `uniqueIds` omitted | Camera looks at `center` (defaults to origin) inside a cube of half-size `distance / 2` (default 100 → ±50 extent). `isolate` is ignored — there's no object set to isolate against. `viewAngle` is world-aligned. |
+| **Object mode** | `uniqueIds: ["..."]` is non-empty | Camera auto-frames the combined bounding box. `viewAngle` is *object-relative* for a single uniqueId (so `front` means the front of that object); world-aligned for multi-id framing. `isolate: true` hides every other scene object so nothing occludes the targets. `distance` adds padding around the box. |
+| **Scene mode** | `uniqueIds` omitted | Camera looks at `center` (defaults to origin) inside a cube sized by `distance`. `isolate` is ignored — there's no object set to isolate against. `viewAngle` is world-aligned. |
+
+Exact padding, cube size, and image dimensions per `detail` level are lens-side behavior: see the installed **components** topic (wire types).
 
 Common to both modes:
 - `viewAngle`: `isometric` (default) | `top` | `front` | `back` | `left` | `right`
-- `detail`: `low` (256×192, quick checks) | `medium` (512×384, default) | `high` (1024×768, fine details / text)
+- `detail`: `low` (quick checks) | `medium` (default) | `high` (fine details / text)
 - `previewName`: which preview — see [Preview routing](#preview-routing)
 - `timeoutMs`: bridge timeout, default 5000
 
@@ -148,6 +150,7 @@ Every preview tool takes an optional `previewName`; its description says what om
 - **One preview per check.** Pass the same `previewName` (or omit it everywhere) to every tool in one check, so interaction, queries, captures and logs observe the same preview.
 - **Use exact names.** Get them from `PreviewPanelTool` `listPreviews` or `openPreview`. Never invent a label such as `"Player 1"`; if a tool rejects a name, call `listPreviews` again.
 - **Separate checks** (multiplayer participants, side-by-side comparisons, parallel agents) each get their own preview. Multiplayer participants must be visible panels; hidden previews don't join a Connected Lens session.
+- **Connected Lenses.** Each visible panel is a separate user; read the shared session with `ConnectedLensMonitorTool` — see `ls-clad:specs-sync-kit` §11.
 - **UIDs across previews.** Authored objects share UIDs across previews of the same scene; runtime-created objects don't — re-discover in each preview.
 - **With the JS debugger (`lsdbg`).** It attaches only to a visible panel, never to a hidden preview, so a check that pairs these tools with `lsdbg` passes the `previewName` that `lsdbg attach` returns to every tool — see `lens-js-debugger` → [Debugging alongside Lens Studio MCP preview tools](../lens-js-debugger/SKILL.md#mcp-preview-tools).
 - **Show the user the result.** The user watches their visible Preview panel, not the hidden "Headless Preview" the tools use by default, and a headless `RunAndCollectLogsTool` refresh does not reload the visible panel. Scene edits are applied live to the panel's running Lens without restarting it, so startup code does not re-run against them. When a working milestone lands (the Lens runs cleanly after a build, a verified fix, or just before telling the user to try it), reload the visible panel once with `PreviewPanelTool` `refresh`, `previewName` set to its exact title from `listPreviews` (usually `"Preview 1"`) and `waitForReady: true`. With several visible panels, `refreshPreviews` reloads them together. Do it once per milestone, not after every tool call. It resets the Lens's runtime state in that panel, so skip it while the user is mid-interaction there.

@@ -5,43 +5,43 @@ SPDX-License-Identifier: Apache-2.0
 
 # Overview
 
-> Upstream docs for figures and diagrams: [Overview](https://developers.snap.com/spectacles/about-spectacles-features/connected-lenses/overview).
+> Upstream docs for figures and diagrams: [Overview](https://docs.lensstudio.com/develop/capabilities/connected-lenses/overview).
 
-Connected Lenses on Spectacles are shared experiences that let multiple people see and interact with the same AR content at the same time.
+Connected Lenses on Specs are shared experiences that let multiple people see and interact with the same AR content at the same time.
 
-### About Connected Lenses on Spectacles
+### About Connected Lenses on Specs
 
-#### Spectacles-to-Spectacles
+#### Specs-to-Specs
 
-Connected Lenses support Spectacles-to-Spectacles sessions. All users must join a Connected Lens from Spectacles. Joining the same Connected Lens from both Spectacles and mobile devices is not currently supported.
+Connected Lenses support Specs-to-Specs sessions. All users must join a Connected Lens from Specs. Joining the same Connected Lens from both Specs and mobile devices is not currently supported.
 
 #### Colocated
 
-Connected Lenses on Spectacles are colocated, meaning users are in the same physical space. The first user to join the Connected Lens is guided to map their surroundings, and subsequent users relocalize against the shared map.
+Connected Lenses on Specs are colocated, meaning users are in the same physical space and share one coordinate frame. SyncKit's SessionController joins that frame through the `LocatedAtComponent` on `ColocatedWorld [CONFIGURE_ME]`. On device it discovers the session's nearby shared location with `LocationCloudStorageModule.getNearbyLocationStores()`, unless a Custom Location is configured (see Connected Custom Location (`ls-clad:specs-custom-locations`)). In Lens Studio it sets the location to the AR origin immediately. The session becomes ready only after the `LocatedAtComponent` reports found (see Lifecycle (the installed SyncKit docs' lifecycle topic, via `ensure-package-installed`)).
 
 #### Synchronous
 
-Connected Lenses on Spectacles are synchronous, meaning users experience the Lens at the same time. Lens data is updated across the network in real-time.
+Connected Lenses on Specs are synchronous, meaning users experience the Lens at the same time. Lens data is updated across the network in real-time.
 
 ### Connected Lenses System
 
 ### Architecture
 
-> See [Architecture](https://developers.snap.com/spectacles/about-spectacles-features/connected-lenses/overview#architecture) in the upstream docs for diagrams.
+> See [Architecture](https://docs.lensstudio.com/develop/capabilities/connected-lenses/overview#architecture) in the upstream docs for diagrams.
 
-During a Connected Lens session, multiple Spectacles devices connect to the same realtime data stores in the Connected Lenses backend. To synchronize Lens content, the backend stores data that is accessible to all devices and relays messages among devices.
+During a Connected Lens session, multiple Specs devices connect to the same realtime data stores in the Connected Lenses backend. To synchronize Lens content, the backend stores data that is accessible to all devices and relays messages among devices.
 
 #### SnapOS
 
-SnapOS provides multiple ways for Spectacles users to join Connected Lenses from Lens Explorer. For more information, see [Using Connected Lenses](./using-connected-lenses).
+SnapOS provides multiple ways for Specs users to join Connected Lenses from Lens Explorer. For more information, see [Using Connected Lenses](./using-connected-lenses.mdx).
 
 #### Lens Studio
 
-Lens Studio offers tools to aid in the development and testing of Connected Lenses. For more information, see [Building Connected Lenses](./building-connected-lenses).
+Lens Studio offers tools to aid in the development and testing of Connected Lenses. For more information, see [Building Connected Lenses](./building-connected-lenses.mdx).
 
 #### Sync Kit
 
-Sync Kit is a Lens Studio package that provides the core logic, APIs, and components for building Connected Lenses on Spectacles. For more information, see [Sync Kit](../../spectacles-frameworks/spectacles-sync-kit/overview.mdx).
+Sync Kit is a Lens Studio package that provides the core logic, APIs, and components for building Connected Lenses on Specs. For more information, see Sync Kit (the installed SyncKit README, via `ensure-package-installed`).
 
 #### Compatibility with Interaction Kit and UI Kit
 

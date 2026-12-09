@@ -11,7 +11,7 @@
  *       `faceDirection()` rotates a moving mesh per-frame from the baked -Z
  *       baseline toward its travel vector.
  *   (B) BAKE side — normalize_glb.js `rotY()` rotates GLB node transforms so a
- *       mesh's front is baked to Lens Studio forward (-Z) in the first place.
+ *       mesh's front is baked to the canonical asset front (-Z) in the first place.
  *
  * Why this exists: the runtime formula once shipped `yaw = atan2(-dir.x, -dir.z)`,
  * which negates the yaw — correct only for +/-Z travel, 180-degrees-reversed

@@ -174,9 +174,7 @@ assets from outside the package content tree into an export and are redundant
 for content already beneath the editable package folder.
 
 For packages intended for agent use, the descriptor README is also the
-version-aligned machine guidance. Follow
-`docs/package-owned-agent-documentation.md` from the ls-extensions repository.
-Write the README as a single document for both people and agents — no extraction
+version-aligned machine guidance. Write the README as a single document for both people and agents — no extraction
 markers and no agent-only section — covering package identity, version and API
 status, applicability, imports and entry points, related CLAD skills (link them
 and say where to get CLAD for readers who lack it), supported workflows, API

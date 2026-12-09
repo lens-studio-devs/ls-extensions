@@ -32,15 +32,25 @@ continuous camera stream and crop pipelines also run in the editor with
 | Goal | Start here |
 | --- | --- |
 | Show the live camera feed on a panel in front of the user | [scripts/CameraFrameStream.ts](references/scripts/CameraFrameStream.ts) + [scene-setup/basic-camera-panel.md](references/scene-setup/basic-camera-panel.md) |
-| Live viewfinder + freeze-frame capture + aspect-ratio crop (editor-friendly) | [scripts/CameraSetup.ts](references/scripts/CameraSetup.ts) + [scene-setup/camera-panel-with-capture-and-ratio.md](references/scene-setup/camera-panel-with-capture-and-ratio.md) |
+| Live viewfinder + freeze-frame capture + aspect-ratio crop (editor-friendly) | [scene-setup/camera-panel-with-capture-and-ratio.md](references/scene-setup/camera-panel-with-capture-and-ratio.md) (camera side) + `/specs-build-ui` for the panel |
 | Take a high-resolution still photo (device only) | [scripts/StillImageCapture.ts](references/scripts/StillImageCapture.ts) |
 | Read camera intrinsics, project/unproject 3D↔2D | [scripts/CameraIntrinsics.ts](references/scripts/CameraIntrinsics.ts) |
-| Crop the camera feed to a region of interest (picture-in-picture, zoom) | [scripts/CropCameraTexture.ts](references/scripts/CropCameraTexture.ts) + [scene-setup/crop-camera-texture.md](references/scene-setup/crop-camera-texture.md) |
-| Share one camera request across many consumers (UI + ML + encoder) | [scripts/CompositeCameraService.ts](references/scripts/CompositeCameraService.ts) + [scene-setup/composite-camera-texture.md](references/scene-setup/composite-camera-texture.md) |
-| Bake virtual scene content into the captured image ("augmented capture", infinite-mirror) | [scripts/CameraCompositeRenderService.ts](references/scripts/CameraCompositeRenderService.ts) + [scene-setup/composite-render-target-passthrough.md](references/scene-setup/composite-render-target-passthrough.md) |
+| Crop the camera feed to a region of interest (picture-in-picture, zoom) | `CropCameraTexture` package — see [Related packages](#related-packages) |
+| Route one camera request into an authored crop/composite pipeline, or bake virtual content into the captured image ("augmented capture", infinite mirror) | `CompositeCameraTexture` package — see [Related packages](#related-packages) |
 | Full official API reference | [docs/camera-module.mdx](references/docs/camera-module.mdx) |
 | Permission rules + which combinations need Transparent Permission | [docs/permissions-and-privacy.mdx](references/docs/permissions-and-privacy.mdx), [docs/transparent-permission.mdx](references/docs/transparent-permission.mdx) |
 | Experimental API flag + watermark behavior | [docs/experimental-apis.mdx](references/docs/experimental-apis.mdx) |
+| Exact `CameraModule`, camera-texture provider, and tracking-camera members | The installed `StudioLib.d.ts` |
+
+## Related packages
+
+Invoke [ensure-package-installed](../ensure-package-installed/SKILL.md) for
+`CropCameraTexture` or `CompositeCameraTexture` and follow its **Package
+documentation handoff** for crop/composite wiring. This skill owns raw camera
+access and engine-level capture.
+
+Panels and controls around the camera feed are UI: build them with
+[specs-build-ui](../specs-build-ui/SKILL.md) from the installed UIKit docs.
 
 ---
 
@@ -98,12 +108,10 @@ be tier 1. The tier-2 providers above explicitly do not.
   [`CameraIntrinsics.ts`](references/scripts/CameraIntrinsics.ts).
   Use these as the template when adding a new script.
 - **Scripts that genuinely need tier-2 inputs** keep them:
-  [`CropCameraTexture.ts`](references/scripts/CropCameraTexture.ts) needs
-  the screen crop texture;
-  [`CameraCompositeRenderService.ts`](references/scripts/CameraCompositeRenderService.ts)
-  needs the project Render Target;
-  [`CameraSetup.ts`](references/scripts/CameraSetup.ts) needs the base
-  `ImageMaterial` (with `ENABLE_BASE_TEX` enabled on the source).
+  a capture panel needs the base
+  `ImageMaterial` (with `ENABLE_BASE_TEX` enabled on the source); a crop
+  consumer needs the Screen Crop Texture; a composite consumer needs the
+  project Render Target.
   When adapting these, the first refactor pass is dropping **tier-1**
   inputs (`CameraModule`, camera selection, owned display Image),
   **not** the tier-2 ones.
@@ -226,16 +234,15 @@ cropProvider.cropRect.bottom = -0.2;
 cropProvider.cropRect.top    =  0.2;
 ```
 
-Crop coordinates are normalized to `-1..1`. See
-[scripts/CropCameraTexture.ts](references/scripts/CropCameraTexture.ts) and
-[scene-setup/crop-camera-texture.md](references/scene-setup/crop-camera-texture.md).
+Crop coordinates are normalized to `-1..1`. For a ready crop component, use the
+`CropCameraTexture` package ([Related packages](#related-packages)).
 
 ### Sending a frame to an AI model
 
-Encode the camera texture to JPEG (e.g. via the Remote Service Gateway's
-`VideoController`) and send it as a media chunk to your model — Gemini Live,
-OpenAI, etc. Trigger from `onNewFrame` and gate by a time budget so you do
-not flood the network.
+Encode the camera texture to JPEG (see *Encoding a frame for upload / network send* below, or the Remote
+Service Gateway's own frame helpers via `/specs-ai-remote-service`) and send it to
+your model. Trigger from `onNewFrame` and gate by a time budget so you do not
+flood the network.
 
 ### Encoding a frame for upload / network send
 
@@ -311,10 +318,9 @@ If you rename an `@input` in the `.ts`, you must recompile again before re-wirin
 - `Value is not a native object` → you passed a raw string for an asset input. Use `@id:<uuid>`.
 - `Asset not found at path: <Name>` → display-name lookup is not supported. Use `@id:<uuid>` captured from the asset's create response.
 
-The three `scene-setup/*.md` recipes are extracted from real scene files
-and list the exact hierarchy, asset list, and script-input wiring needed
-for the three main patterns. They are intentionally hierarchy-only — they
-do not depend on any package outside `references/scripts/`.
+The `scene-setup/*.md` recipes list the exact hierarchy, asset list, and
+script-input wiring for the live panel and the capture-and-ratio panel. For crop
+and composite pipelines, follow the installed package's docs instead.
 
 ---
 
@@ -324,11 +330,10 @@ The failure modes for the "see what the camera sees" panel (world-space
 Canvas, `ScreenTransform.offsets`, Z + renderOrder, clone-per-panel,
 `ENABLE_BASE_TEX`, wait-one-`onNewFrame`, `Base64.decode`, one
 `requestCamera()` per scene, composite-needs-Render-Target, capture from
-crop, still capture device-only, ratio = crop not scale, SUIK Button +
-ElementContent) are catalogued in the "Why this layout" section of
-[scene-setup/camera-panel-with-capture-and-ratio.md](references/scene-setup/camera-panel-with-capture-and-ratio.md)
-and encoded into [CameraSetup.ts](references/scripts/CameraSetup.ts). Read
-that recipe before improvising a different layout.
+crop, still capture device-only, ratio = crop not scale) are catalogued in the
+"Engine gotchas" section of
+[scene-setup/camera-panel-with-capture-and-ratio.md](references/scene-setup/camera-panel-with-capture-and-ratio.md).
+Read it before improvising a different layout.
 
 ## Notes & gotchas
 

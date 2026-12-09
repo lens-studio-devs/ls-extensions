@@ -49,7 +49,7 @@ These native leaderboard features have no direct equivalent in the SnapCloud imp
 
 ## Prerequisites
 
-> **Agent note:** The new leaderboard backend is powered by SnapCloud (Supabase). Before proceeding, also read `../../specs-snap-cloud/SKILL.md` — its **Setup** section covers package installation, Supabase project creation, and credential import in detail. Use it to guide the user through any step they haven't completed yet.
+Follow [Snap Cloud agent-driven project setup](../../specs-snap-cloud/SKILL.md#agent-driven-project-setup) for package installation, backend setup and credential import.
 
 Before migrating script code:
 
@@ -57,7 +57,7 @@ Before migrating script code:
    - Lens Studio v5.15.21+: one package (`SnapCloud / SupabaseClient`).
    - Older versions: install `SupabaseClient` + enable the Supabase Plugin via **Window → Supabase**.
 
-2. **Create a SupabaseProject asset**: `Window → Supabase → Import Credentials` (or generate via CLI — see the `specs-snap-cloud` skill).
+2. **Create a SupabaseProject asset** using the setup script owned by the Snap Cloud skill, then wire it to the installed package's credentials holder.
 
 3. **Run the database setup SQL** (once per Supabase project) — see the next section.
 
@@ -128,7 +128,7 @@ $$;
 
 ### Step 1: Add required scripts to Assets/Scripts/
 
-These four scripts are available as reference implementations at `../../specs-snap-cloud/references/scripts/`. Copy them into your project's `Assets/Scripts/`, or install them from the Asset Library → **SnapCloudExamples** (`Example6-GlobalLeaderboard/Scripts/`):
+These four scripts ship in the **SnapCloudExamples** package (install it with `/ensure-package-installed` and read its leaderboard topic); use the installed copies under its `Example6-GlobalLeaderboard/Scripts/`:
 
 - `SupabaseLeaderboardService.ts`
 - `GlobalLeaderboard.ts`

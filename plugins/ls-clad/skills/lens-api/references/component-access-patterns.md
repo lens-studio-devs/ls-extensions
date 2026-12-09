@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Lens Studio TypeScript — Component Cross-Access Patterns
 
-Sourced from `Essentials/Assets/AccessComponents/` and Lens Studio's [Accessing TypeScript from TypeScript](https://developers.snap.com/lens-studio/features/scripting/accessing-components#accessing-typescript-from-typescript) docs.
+Engine-level rules for accessing one script component from another; exact signatures live in the project's `Support/StudioLib*.d.ts` (see the lens-api SKILL.md "Types file" row). Thirteen wired, attachable worked examples (TS and JS, every direction, with prefab) ship in the `AccessComponents` package: invoke `/ensure-package-installed AccessComponents`, read its README in full, and follow its `Docs/` links for the example scripts, import paths and inputs of the installed version.
 
 ## TS-to-TS via `@input` (preferred)
 
@@ -78,7 +78,6 @@ jsComp.myMethod()
 ## Accessing a component on a child SceneObject
 
 ```typescript
-// Essentials/Assets/AccessComponents/AccessComponentOnChildSceneObject
 @component
 export class AccessChildComponent extends BaseScriptComponent {
   @input targetChild: SceneObject
@@ -180,21 +179,3 @@ export class MyScript extends BaseScriptComponent {
 ```
 
 The `@input('Component.ScriptComponent')` argument tells Lens Studio which component type to expose in the Inspector slot, while the TypeScript-side type provides IntelliSense.
-
-## Generic component with type parameters (TS feature)
-
-From `AccessTSfromTS_TSComponentA.ts`:
-```typescript
-// Generic method — TS supports it even in Lens Studio
-processData<T>(data: T): { processed: T; timestamp: number } {
-  return { processed: data, timestamp: Date.now() }
-}
-
-// Caller
-const result = componentA.processData<string>('hello')
-console.log(result.processed) // 'hello'
-```
-
-## Runnable end-to-end examples
-
-For complete attachable `@component` classes demonstrating each pattern above, see this skill's sibling `resources/scripts/` folder — `Access*TS.ts` and `CustomComponentTS.ts`.

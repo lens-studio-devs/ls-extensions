@@ -33,12 +33,16 @@ player.playClip("run");
 
 Drop the zero-length default clip that the import may add. If you're driving playback purely in code (rather than using a state-machine component above), **rebuild transitions in TypeScript and blend by hand** by ramping `clip.weight` per frame. Use **one `AnimationClip` instance per clip name** — never crossfade a clip against itself.
 
-## Script-built tweens (native animation, no package)
+## Script-built tweens (native animation)
 
 To move, scale, rotate or fade an object, build the animation in code with Lens Studio's own
-animation system and play it on an `AnimationPlayer`. No tween library is needed. The
-`AnimationExamples` package in the Asset Library has eight worked examples of this pattern (scale
-squish, push out, opacity, finish events, timestamp events, authored assets).
+animation system and play it on an `AnimationPlayer`. No tween library is needed. For
+timelines, staggers, loops or tweening arbitrary properties on a 4.0 project, the `Motion`
+package is the retained tween engine: find it in `/specs-package-catalog`, then follow
+`/ensure-package-installed Motion` and read its installed docs instead of writing your own. For
+worked examples of this pattern (scale squish, push out, opacity, finish events, timestamp events,
+authored assets), invoke `/ensure-package-installed AnimationExamples`, read its README in full, and
+follow its `Docs/` links; the package owns those examples and their wiring.
 
 ```typescript
 // Ease scale 1 → 1.4 with a spring-out curve. Easing = CSS cubic-bezier control points (x1, y1, x2, y2):

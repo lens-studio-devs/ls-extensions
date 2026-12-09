@@ -6,8 +6,6 @@ tools:
   - Read
   - Edit
   - Write
-  - Glob
-  - Grep
   - Bash
   - Skill
   - ToolSearch
@@ -89,9 +87,9 @@ First read `<attribution_dir>/sweep_manifest.json` and note the harness `delaySe
 
 Then read the relevant files. For each entry in `recipe.edit_hints`, locate the concrete target:
 
-- TypeScript edits → `Glob Assets/Scripts/**/*.ts`, `Grep` for the script name from `top_slices` (e.g. an `OnboardingTick` slice → search for an `OnboardingTick` or `Onboarding` class).
+- TypeScript edits → `grep -rln --include='*.ts' '<name>' Assets/Scripts` for the script name from `top_slices` (e.g. an `OnboardingTick` slice → search for an `OnboardingTick` or `Onboarding` class).
 - Scene-graph edits (toggles, enables, parent changes) → `scene-graphql { rootSceneObjects { id name children { id name } } }` to find the target node.
-- VFX / config asset edits → `Glob Assets/**/*.vfx Assets/**/*.json` and prefer editing config values over scene mutations. NEVER `Edit` binary assets (`.fbx`, `.mesh`, `.bin`, textures) — that corrupts them; change geometry/mesh cost via scene-graph toggles or the recipe's mesh skill instead.
+- VFX / config asset edits → `find Assets -name '*.vfx' -o -name '*.json'` and prefer editing config values over scene mutations. NEVER `Edit` binary assets (`.fbx`, `.mesh`, `.bin`, textures) — that corrupts them; change geometry/mesh cost via scene-graph toggles or the recipe's mesh skill instead.
 - Material/shader edits → only when the recipe explicitly authorizes it; otherwise skip.
 
 If multiple targets match, pick the one whose path most closely matches the candidate's `top_slices[].name`. If none match clearly, return `status: "unresolved"` with the candidates you considered — do NOT guess.
@@ -107,13 +105,13 @@ Apply the edit. Prefer:
 
 Recipe-specific guidance:
 
-- **mesh/visual/draw** with delegate `ls-clad:specs-optimize-lens-mesh`: note that `top_slices[].name` holds Perfetto logical / SceneObject names, NOT asset paths. Before invoking the skill, resolve each slice name to a concrete asset path: query `scene-graphql` for the SceneObject/RenderMeshVisual matching the slice name, read its mesh asset, then `Glob Assets/**` to locate that asset's on-disk path. Only once you have concrete asset paths, invoke `Skill({skill: "ls-clad:specs-optimize-lens-mesh", args: "<resolved asset paths>"})` and let it perform the merge. If the skill returns "not available" or the schema fails to load, fall back to a manual merge — but **never replace distinct geometry with one shape**:
+- **mesh/visual/draw** with delegate `ls-clad:specs-optimize-lens-mesh`: note that `top_slices[].name` holds Perfetto logical / SceneObject names, NOT asset paths. Before invoking the skill, resolve each slice name to a concrete asset path: query `scene-graphql` for the SceneObject/RenderMeshVisual matching the slice name, read its mesh asset, then `find Assets -name '<asset file name>'` to locate that asset's on-disk path. Only once you have concrete asset paths, invoke `Skill({skill: "ls-clad:specs-optimize-lens-mesh", args: "<resolved asset paths>"})` and let it perform the merge. If the skill returns "not available" or the schema fails to load, fall back to a manual merge — but **never replace distinct geometry with one shape**:
   - Only collapse to a single shared mesh asset when the source meshes are genuinely identical geometry (e.g. true instances of the same shape).
   - If the meshes have DISTINCT geometry, do NOT force-share a mesh. Either keep the separate meshes and only share the *material* across them (reduces material/state changes without destroying geometry), or, if even that isn't safe, skip the merge and return `status: "unsupported"` with a note explaining the geometry differs.
   Note the chosen fallback path in the output `notes`.
 - **camera/render**: typical fix is `camera.renderLayer = newLayer` or disabling an unused render target component. Surface the chosen render target in `notes`.
 - **tracking/ML/gesture**: gate via `trackingComponent.enabled = false` when out of an active state, NOT by removing the component.
-- **script/component/logic**: throttle by adding a counter or moving work from `UpdateEvent` to a `DelayedCallbackEvent`. Never silently delete error logs — if a `print(...)` is in a hot path, comment-out with `// PERF: removed hot-path log`.
+- **script/component/logic**: throttle by adding a counter or moving work from `UpdateEvent` to a `DelayedCallbackEvent`. Never silently delete error logs — if a `print(...)` is in a hot path, comment-out with `// PERF: removed hot-path log`. Cite rule IDs from `ls-clad:lens-api` → `references/js-performance-rules.md` in `notes`, as the `throttle-update-loop` recipe describes.
 - **VFX/particle**: halve spawn rate or particle count via the existing config; only delete VFX components if the recipe explicitly says so.
 - **generic**: if no concrete fix applies, return `status: "unsupported"` — do not invent a recipe.
 

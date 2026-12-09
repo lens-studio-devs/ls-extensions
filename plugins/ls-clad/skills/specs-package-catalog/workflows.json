@@ -1,0 +1,38 @@
+{
+  "$schema": "./workflows.schema.json",
+  "workflows": {
+    "AiPreviewAgentInspect": "preview-inspection",
+    "AiPreviewAgentInteract": "specs-preview-interaction",
+    "AnchorExamples": "specs-spatial-anchors",
+    "AutoFloorFinder": "specs-world-query",
+    "CompositeCameraTexture": "specs-camera",
+    "CropCameraTexture": "specs-camera",
+    "CustomLocations": "specs-custom-locations",
+    "HandHints3D": "specs-interaction-recipes",
+    "Icons": "icon-selector",
+    "InteractableHelper": "specs-interaction-recipes",
+    "InteractionKit": "specs-interaction-recipes",
+    "InteractionKitExamples": "specs-interaction-recipes",
+    "Leaf": "specs-leaf-write-scenarios",
+    "NDKCapture": "specs-ndk",
+    "NavigationKit": "specs-location",
+    "RemoteServiceGateway": "specs-ai-remote-service",
+    "SnapCloudConnected": "specs-snap-cloud",
+    "SnapCloudExamples": "specs-snap-cloud",
+    "SnapCloudSocialMedia": "specs-snap-cloud",
+    "SpatialImage": "specs-spatial-image",
+    "SupabaseClient": "specs-snap-cloud",
+    "SurfacePlacement": "specs-world-query",
+    "SyncKit": "specs-sync-kit",
+    "UIKit": "specs-build-ui",
+    "WebSocketExamples": "specs-websocket",
+    "WorldQueryHit": "specs-world-query"
+  },
+  "examples": {
+    "AuthKit": "AuthKitExamples",
+    "FaceMesh": "FaceMeshExamples",
+    "InteractionKit": "InteractionKitExamples",
+    "SupabaseClient": "SnapCloudExamples",
+    "UIKit": "InteractionKitExamples"
+  }
+}

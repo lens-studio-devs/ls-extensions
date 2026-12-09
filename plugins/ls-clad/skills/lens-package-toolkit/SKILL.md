@@ -16,14 +16,16 @@ Lens Studio ships reusable functionality as **native packages**. Two flavors coe
 | `.lsc` | Single archive file, `Packages/Foo.lsc` | `ScriptAsset` (the script IS the component) | `IPackageActions.exportScript(script, path, opts)` |
 | `.lspkg` | Single archive file, `Packages/Foo.lspkg` | `NativePackageDescriptor` (`package.native`) | `IPackageActions.exportPackage(descriptor, path, opts)` or `AssetManager.createPackage(...)` |
 
-After install, an archive sits in `Packages/<name>.<ext>`. Most archives stay packed there; an archive becomes an editable folder under `Assets/<name>.<ext>/` only when the consumer calls `AssetManager.unpack(meta)` (see the [primer](#locate-a-package-meta) below for how to obtain `assetManager` and `meta`), or — for legacy packages exported with `packagePolicy === ShouldBeUnpacked` (4) — automatically at import time. **Only unpack when you need to edit a package's contents.** To just read source files (e.g. when `FileReadTool` refuses with *"sealed package"*), use the cache-read pattern in [`consuming.md`](references/consuming.md#reading-files-inside-a-packed-package) — it's non-mutating. Don't assume an Asset-Library install lands an unpacked copy in `Assets/`; check first via `getFileMeta`.
+After install, an archive sits in `Packages/<name>.<ext>`. Most archives stay packed there; an archive becomes an editable folder under `Assets/<name>.<ext>/` only when the consumer calls `AssetManager.unpack(meta)` (see the [primer](#locate-a-package-meta) below for how to obtain `assetManager` and `meta`), or — for legacy packages exported with `packagePolicy === ShouldBeUnpacked` (4) — automatically at import time. **Only unpack when you need to edit a package's contents.** To just read files of a packed package, run the `read-package-docs.ts` action from `ensure-package-installed`'s ["Package documentation handoff"](../ensure-package-installed/SKILL.md#package-documentation-handoff); the action is non-mutating and reads through Lens Studio's package API, so never read `Cache/` by hand. Don't assume an Asset-Library install lands an unpacked copy in `Assets/`; check first via `getFileMeta`.
+
+**This skill is editor/packaging mechanics, not package API.** To *use* an installed package (imports, components, prefab, lifecycle), find it in `/specs-package-catalog`, call `/ensure-package-installed <Package>`, and follow the installed README and `Docs/`. Reading the package's declarations, outline, examples or source through the same action's `outline` and `source` tiers is the fallback only when those docs are missing, and only after reporting the gap (see ["Package documentation handoff"](../ensure-package-installed/SKILL.md#package-documentation-handoff)).
 
 ## Pick the right reference
 
 | If your task is… | Load |
 |------------------|------|
 | Installing a package, unpacking it to inspect, observing its setup script, or pulling an update from the Asset Library | [`references/consuming.md`](references/consuming.md) |
-| Reading source files (`.ts`/`.js`/textures/prefabs) inside an installed `.lsc`/`.lspkg` without unpacking | [`references/consuming.md`](references/consuming.md#reading-files-inside-a-packed-package) |
+| Reading files (`.ts`/`.js`/prefabs/docs) inside an installed package without unpacking | `ensure-package-installed`'s ["Package documentation handoff"](../ensure-package-installed/SKILL.md#package-documentation-handoff) (`read-package-docs.ts`) |
 | Authoring a package — bumping versions, attaching README / `.d.ts`, exporting `.lsc` / `.lspkg`, writing setup scripts | [`references/authoring.md`](references/authoring.md) |
 
 ---

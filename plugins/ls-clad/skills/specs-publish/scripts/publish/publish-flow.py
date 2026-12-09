@@ -1248,6 +1248,12 @@ def render_confirmation(payload: dict[str, Any]) -> dict[str, Any]:
     else:
         assessment = validate_content_rating(assessment_value)
         lines.extend(["", *rating_confirmation_lines(assessment, evidence, rating_coverage)])
+    # Permissions the SPK uses on device are shown to users from its manifest and need no
+    # declaration; only data the Lens sends off the device is declared, which CLAD can't know.
+    lines.append(
+        "- Data collected (off-device): **Unchanged** — on-device permissions need no declaration; "
+        "declare data the Lens sends off the device in the Developer Portal"
+    )
 
     if findings or moderation_coverage:
         lines.extend(["", "### Review advisory", ""])

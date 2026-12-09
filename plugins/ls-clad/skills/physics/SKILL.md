@@ -14,9 +14,18 @@ Three-layer model — skipping a layer is where most bugs come from.
 ## 1. World
 
 - Gravity, sim rate, slow-mo, speed limits, layer matrix — all live on a `WorldSettingsAsset`.
-- **The root world's default settings are uneditable.** `Physics.getRootWorldSettings()` returns `null` until you create your own `WorldSettingsAsset` and assign it on the Scene asset's `physicsRootSettings` field. Writes to the implicit default silently no-op.
-- **Ground Is Zero** — invisible infinite floor at `y = 0`, enabled by default on the root world. Disable it (Scene > Physics) when you need custom floor geometry or want to drop below `y = 0`. Custom `WorldComponent` worlds do not inherit it.
-- For parallel simulations (slow-mo overlay, inverted-gravity zone, isolated UI), add a `Physics.WorldComponent`. **Character Controller projects are limited to a single `WorldComponent`.**
+- **Custom gravity / sim rate / speed limits → assign a `WorldSettingsAsset` to the root world.** The implicit default is uneditable (writes silently no-op), so the Scene asset's `physicsRootWorldSettings` slot must point at a real asset. Use the action — it creates the asset if the slot is empty, assigns it, and applies the values:
+
+  ```text
+  ExecuteEditorCode({
+    path: "<absolute path to this skill>/actions/set-root-world-settings.ts",
+    args: { gravity: [0, -490, 0], simulationRate: 120 }
+  })
+  ```
+
+  Args (all optional): `gravity` `[x, y, z]` cm/s², `simulationRate` (Hz, 30–240 step 30), `absoluteSpeedLimit`, `relativeSpeedLimit`. Returns the applied settings, or `{ ok: false, error }` for bad args. All bodies stay in the root world, so SIK hand and world-mesh colliders keep colliding. At runtime, `Physics.getRootWorldSettings()` returns the asset.
+- **Ground Is Zero** — invisible infinite floor at `y = 0`, enabled by default on the root world. Custom `WorldComponent` worlds do **not** inherit it. Disable it (Scene > Physics) when you need custom floor geometry or want to drop below `y = 0`.
+- Parallel simulations (slow-mo overlay, inverted-gravity zone, isolated UI) are additional `WorldComponent`s — see `references/patterns.md`. Worlds don't collide with each other: bodies under a `WorldComponent` ignore SIK hands, world mesh and root probes.
 
 ## 2. Body and Collider
 
@@ -26,6 +35,7 @@ Three-layer model — skipping a layer is where most bugs come from.
   - **A — fresh primitive**: use `*PhysicsObjectPreset` (Box / Sphere / Capsule / Cone / Cylinder). Comes wired with mesh + body + matching shape. For purely static visuals, use the non-physics counterparts (`BoxMeshObjectPreset` …) and add a `ColliderComponent` — clearer intent than dropping a physics preset and flipping `dynamic = false`.
   - **B — attach to existing imported mesh**: add `BodyComponent` / `ColliderComponent`, pick a shape, size to match. **Off-center pivots need a pivot-wrapper** — a body rotates around the SceneObject pivot, not the mesh center. Pin authored with pivot-at-base spins sideways instead of toppling. See `references/api-surface.md` § Fitting.
   - **C — skinned / deforming mesh (face / hand / body / world mesh)**: `ColliderComponent` only (dynamic skinned bodies are unsupported). Set both `shape.mesh` and `shape.skin` — without `skin` the collider freezes at the bind pose. Hollow + no CCD → fast bodies tunnel; raise `simulationRate` or use a primitive on the dynamic side.
+  - **World mesh starts empty — walk the Preview camera around before testing.** The mesh is built from what the camera has seen, so it has 0 vertices until the camera moves (users on a real device have to look around a bit too). In Interactive Preview, move the camera through the room with `MovePreviewCamera` and wait until `WorldRenderObjectProvider.faceCount > 0` (on the World Mesh `RenderMesh.control`) before you drop bodies or judge collisions. See `references/gotchas.md` § *World mesh is empty until the camera moves*.
 - **Always turn on `debugDrawEnabled = true` while authoring.** The cyan wireframe is the only way to see whether a collider matches the visual.
 
 ## 3. Constraints

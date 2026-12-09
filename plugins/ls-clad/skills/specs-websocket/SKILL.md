@@ -8,82 +8,43 @@ Copyright 2026 Specs Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# WebSocket API — Real-Time Connections
+# WebSocket — Real-Time Connections
 
-**Requirements:** Lens Studio v5.4+, Snap OS v5.059+. Add `InternetModule` to project. Device only (Preview requires Device Type Override = SPECS 27).
+WebSocket is a Lens Studio engine API on `InternetModule`. The installed
+`StudioLib.d.ts` owns its exact members; this skill owns the durable rules.
 
-> `wss://` (secure) → publishable. `ws://` (insecure) → requires Experimental APIs, testing only.
+**Requirements:** add `InternetModule` to the project. Sockets run on device; in
+Preview set Device Type Override to Specs. `wss://` is publishable; `ws://`
+requires Experimental APIs and is for testing only.
 
-Reference: `Fetch/`, `AI Playground/` (RSG uses WebSocket internally)
+## Related package
 
----
+For a runnable text-echo client or a sensor-stream (IMU) visualization, run
+[`/ensure-package-installed`](../ensure-package-installed/SKILL.md) for `WebSocketExamples` and follow its **Package documentation handoff**
+(including its gap procedure); the installed README and the
+topics it links own the scripts, prefab, and server references of that version.
 
-## Full WebSocket Component
+For a custom client, write it against the engine API as below.
 
-Lifecycle: declare `@input internetModule: InternetModule` (or `require('LensStudio:InternetModule')`), bind `connect()` to `OnStartEvent` and `disconnect()`/`close()` to `OnDestroyEvent` in `onAwake`. Inside `connect()`, call `createWebSocket(url)`, set `socket.binaryType = 'blob'`, then wire the four handlers — `onopen` / `onmessage` (branch on `event.data instanceof Blob` → `await data.bytes()`/`await data.text()` for binary, else text) / `onclose` (check `event.wasClean`) / `onerror`. Guard every `send()` with `socket?.readyState === WebSocket.OPEN`.
+## Rules
 
-Copy a runnable implementation rather than re-deriving it:
-- `resources/scripts/TextEcho.ts` — minimal text + binary echo; complete `connect()`/`onopen`/`onmessage`/`onclose`/`onerror` skeleton plus `reconnect()`/`sendMessage()`/`getConnectionStatus()`.
-- `resources/scripts/IMUData.ts` — binary frame → CSV parse driving 3D rotation.
+1. Bind `connect()` to `OnStartEvent` and close the socket in `OnDestroyEvent`.
+2. Create the socket with `InternetModule.createWebSocket(url)` and set
+   `binaryType = 'blob'` before any frame arrives; `'arraybuffer'` is not
+   supported.
+3. Wire `onopen`, `onmessage`, `onclose`, and `onerror`. In `onmessage`, branch on
+   `event.data instanceof Blob` and read binary with `await data.bytes()` or
+   `await data.text()`; otherwise treat it as text.
+4. Guard every `send()` with `socket?.readyState === WebSocket.OPEN`.
+5. Reconnect explicitly: on close, schedule `connect()` with a
+   `DelayedCallbackEvent` and a bounded delay. Nothing reconnects automatically.
+6. For structured traffic, send `JSON.stringify` envelopes with a `type` field and
+   dispatch on it after `JSON.parse`, inside a `try`/`catch`.
+7. Do not rely on `extensions`, `protocol`, or `bufferedAmount`, nor on
+   `ArrayBuffer`/`Stream` Blob conversions — they are unavailable.
 
----
+## Verify
 
-## WebSocket States
-
-Always guard `send()` with `this.socket?.readyState === WebSocket.OPEN` (see the send helpers in the reference scripts).
-
-| State | Value | Description |
-|-------|-------|-------------|
-| `CONNECTING` | 0 | Connection in progress |
-| `OPEN` | 1 | Connected, ready to send |
-| `CLOSING` | 2 | Closing handshake |
-| `CLOSED` | 3 | Connection closed |
-
----
-
-## JSON Protocol Pattern
-
-```typescript
-interface WSMessage {
-  type: string
-  data?: any
-  id?: string
-}
-
-public sendJSON(msg: WSMessage): void {
-  this.socket.send(JSON.stringify(msg))
-}
-
-private onTextMessage(text: string): void {
-  const msg = JSON.parse(text) as WSMessage
-  switch (msg.type) {
-    case "update": this.handleUpdate(msg.data); break
-    case "error":  print("[WS] Server error: " + msg.data); break
-    case "pong":   print("[WS] Pong received"); break
-  }
-}
-```
-
----
-
-## Reconnect Pattern
-
-```typescript
-private reconnectDelay = 2.0
-
-private onSocketClose(): void {
-  print("[WS] Reconnecting in " + this.reconnectDelay + "s...")
-  const delay = this.createEvent('DelayedCallbackEvent')
-  delay.bind(() => this.connect())
-  delay.reset(this.reconnectDelay)
-}
-```
-
----
-
-## Known Limitations
-
-- `Blob` does not support `ArrayBuffer` or `Stream`
-- `binaryType = 'arraybuffer'` is **not** supported — use `'blob'` for binary
-- `extensions`, `protocol`, `bufferedAmount` properties not available
-- `ws://` (insecure) requires Experimental APIs enabled
+Server behavior is not provable in Preview. Verify on Specs on the same network
+as the server: confirm `onopen` fires, a sent frame is echoed or acknowledged,
+and a server restart triggers your reconnect path.

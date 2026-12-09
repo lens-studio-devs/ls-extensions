@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from ._build import build_id
+from .instances import INTERNAL_PORT_ENV
 from .json_io import emit_stderr
 from .poll import poll_until
 from .send import capture_result
@@ -284,9 +285,8 @@ def _spawn_attach(host: str, port: int, target_id: str) -> tuple[Optional[subpro
     existing = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = tools_dir + (os.pathsep + existing if existing else "")
     env["LSDBG_INTERNAL_FOREGROUND"] = "1"
+    env[INTERNAL_PORT_ENV] = str(port)
 
-    # The child uses the fixed default host/port, so nothing needs to be
-    # passed through ahead of the verb.
     args = [sys.executable, "-m", "lsdbg", "attach", "--target", target_id]
 
     log_file_path = log_path(host, port)

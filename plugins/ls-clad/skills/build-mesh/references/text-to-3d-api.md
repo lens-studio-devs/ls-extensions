@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Text-to-3D API Reference
 
-Request/response reference for the SPECS text-to-3D API — the static-default backend of `/build-mesh` (selection semantics live in SKILL.md's **Backend menu**). Base URL: `https://api.specs.com/v1/inference/text-to-3d` (set as `API_BASE` in `tools/text-to-3d-request.ts`); full create endpoint `https://api.specs.com/v1/inference/text-to-3d/v1/generations`. See `SKILL.md`'s **SPECS text-to-3D pipeline** for the workflow.
+Request/response reference for the SPECS text-to-3D API — the static-default backend of `/build-mesh` (selection semantics live in SKILL.md's **Backend menu**). Base URL: `https://api.specs.com/v1/inference/text-to-3d` (set as `API_BASE` in `tools/text-to-3d-request.ts`); full create endpoint `https://api.specs.com/v1/inference/text-to-3d/v1/generations`. The create → poll → download workflow is in [specs-http-pipeline.md](specs-http-pipeline.md).
 
 ## Endpoints
 
@@ -119,8 +119,6 @@ Only after a single SPECS re-create still fails should `/build-mesh` switch that
 
 ## Timing & limits
 
-- **First poll delay:** wait ~30 s after the create before the first GET — asset generation reliably takes at least 30 s, so earlier polls just waste turns.
-- **Polling cadence:** ~5 s between authorized GETs — use short `sleep`s only (long foreground sleeps are blocked by the harness), and never a background poll-loop inside `ExecuteEditorCode` (it fails strict-TS compile). The job persists server-side, so each GET is an independent read. To poll several jobs in one `ExecuteEditorCode` call, type the response as `any` (as `text-to-3d-request.ts` does) — a bare `response.statusCode` on the editor's `unknown` type fails `TS2339`.
-- **Bounded wait:** `/build-mesh` polls up to **~5 min per job**, not indefinitely. Under high load SPECS queues requests, so a job stuck at `queued`/0% or pinned at a fixed percent is expected backlog, not a failure — keep waiting to the ceiling. At ~5 min without `succeeded`, `/build-mesh` does NOT auto-time-out: it **asks the user whether to keep waiting**. Continue → poll another ~5 min; stop → `status: SPECS_TIMEOUT`, and any backend switch after that is announced, never silent. See the SKILL.md SPECS pipeline's poll rule.
+- **Polling and the bounded wait** (first-poll delay, cadence, ~5 min ask-to-keep-waiting rule): owned by [specs-http-pipeline.md](specs-http-pipeline.md).
 - **Generation time:** tens of seconds, longer at higher quality; no published SLA.
 - **No streaming:** the API is request/response only — there is no event stream to subscribe to; poll the GET.

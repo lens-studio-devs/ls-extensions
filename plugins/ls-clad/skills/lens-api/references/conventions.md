@@ -74,7 +74,7 @@ xMarkColor: vec3
 winLineColor: vec4
 ```
 
-`@showIf('otherField', value)` conditionally shows a field based on another input. Full catalog: Lens Studio [Custom Script UI docs](https://developers.snap.com/lens-studio/features/scripting/custom-script-ui).
+`@showIf('otherField', value)` conditionally shows a field based on another input. Full catalog: Lens Studio [Custom Script UI docs](https://docs.lensstudio.com/develop/foundation/scripting/custom-script-ui).
 
 ## Import order
 
@@ -93,7 +93,7 @@ import { MyHelper } from "./MyHelper"
 
 ## Component scaffold (general)
 
-A starting template that uses only base Lens Studio runtime APIs. IK / RSG / SyncKit / UIKit imports are documented in their owning skills (`specs-interaction-recipes`, `specs-ai-remote-service`, `specs-sync-kit`, `specs-build-ui`).
+A starting template that uses only base Lens Studio runtime APIs. IK / RSG / SyncKit / UIKit and every other package's imports come from that package's installed README and `Docs/` — find the package in `/specs-package-catalog`, then `/ensure-package-installed <Package>`.
 
 ```typescript
 /**

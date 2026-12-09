@@ -106,10 +106,19 @@ const requirements = findRequirements()
 const nestedCredentials = requirements
   ? childrenNamed(requirements, "RemoteServiceGatewayCredentials [EDIT ME]")
   : null
+// Each credentials component overwrites the others' tokens in onAwake, so more than one is a
+// user decision, not something to pick silently.
+const credentialsHolders = findAll((sceneObject) => hasScriptAsset(sceneObject, credentialsAsset))
+if (credentialsHolders.length > 1) {
+  return {
+    status: "DUPLICATE_CREDENTIALS",
+    credentialsHolders: credentialsHolders.map((sceneObject) => sceneObject.name),
+  }
+}
 const existingCredentials =
   nestedCredentials && hasScriptAsset(nestedCredentials, credentialsAsset)
     ? nestedCredentials
-    : (findAll((sceneObject) => hasScriptAsset(sceneObject, credentialsAsset))[0] ?? null)
+    : (credentialsHolders[0] ?? null)
 
 let credentials: Editor.Model.SceneObject
 if (existingCredentials) {
@@ -143,6 +152,7 @@ ensureScriptAsset(dynamicAudioOutput, "DynamicAudioOutput")
 return {
   status: "REQUIREMENTS_READY",
   created,
+  existingCredentials: existingCredentials ? existingCredentials.name : null,
   credentialsObjectName: credentials.name,
   websocketRequirementsObjectName: websocketRequirements.name,
   websocketRequirementsEnabled: websocketRequirements.enabled,

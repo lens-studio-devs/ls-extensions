@@ -8,6 +8,7 @@ import asyncio
 import json
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 from . import command_dispatch, help_text, verbs
@@ -18,12 +19,24 @@ from .daemon import run_attach
 from .daemon_state import ATTACH_PREVIEW_NAME_HINT, HINT_CODE_ATTACH_PREVIEW_NAME
 from .health_command import run_health
 from .install_link import run_install_link
+from .instances import DEFAULT_PORT, INTERNAL_PORT_ENV, resolve_port
 from .json_io import Envelope, emit_stdout, fail
 from .send import _emit_cleanup_already_gone, run_send
 from .session_metadata import is_process_alive, ping_session, read_metadata
 
 DEFAULT_HOST = "localhost"
-DEFAULT_PORT = 9222
+
+
+def _resolve_port() -> int:
+    override = os.environ.get(INTERNAL_PORT_ENV, "")
+    if override.isdigit():
+        return int(override)
+    try:
+        cwd = Path.cwd()
+    except OSError:
+        return DEFAULT_PORT
+    return resolve_port(cwd)
+
 
 # ---------- argparse setup ----------
 
@@ -143,9 +156,10 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Debug a running JavaScript lens.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    # host/port are no longer user-configurable; downstream code still reads
-    # args.host/args.port (and uses them to namespace the session files).
-    parser.set_defaults(host=DEFAULT_HOST, port=DEFAULT_PORT)
+    # host/port are not user-configurable; the port comes from the Lens Studio
+    # project at or above cwd. Downstream code reads args.host/args.port (and
+    # uses them to namespace the session files).
+    parser.set_defaults(host=DEFAULT_HOST, port=_resolve_port())
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     sub.required = False  # we print help if missing
 

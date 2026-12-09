@@ -76,7 +76,7 @@ VirtualScene { command: "apply", instructions: {
 }}
 ```
 
-`@input scorePanel!: ScorePanelUI` typed as the UI class resolves at runtime via Lens Studio's [@input + class-type pattern](https://developers.snap.com/lens-studio/features/scripting/accessing-components#accessing-typescript-from-typescript). Component-typed inputs should ultimately resolve to the target ScriptComponent; if VirtualScene cannot express a specific component/array input reliably, use the documented `scene-graphql setProperty` component-UUID path for that property only, after the Phase B apply.
+`@input scorePanel!: ScorePanelUI` typed as the UI class resolves at runtime via Lens Studio's [@input + class-type pattern](https://docs.lensstudio.com/develop/foundation/scripting/accessing-components#accessing-typescript-from-typescript). Component-typed inputs should ultimately resolve to the target ScriptComponent; if VirtualScene cannot express a specific component/array input reliably, use the documented `scene-graphql setProperty` component-UUID path for that property only, after the Phase B apply.
 
 If the grep returned zero hits, drop the `"assets"` block from Phase A. If the manifest has multiple UI panels/controllers/anchors, add one create entry per authored semantic root in Phase A and one `components.ScriptComponent.<inputName>` line per wired ref/tunable in Phase B — all batched into the single Phase B modify call.
 

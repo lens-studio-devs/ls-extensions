@@ -1,6 +1,6 @@
 ---
 name: specs-build-ui
-description: Select and use the installed Spectacles UI package for world-space Specs panels, HUDs, settings, media browsers, docks, storefronts, and related UI. Use for package selection, installation, spatial design requirements, and UI build verification.
+description: "Build spatial Specs UI with UIKit: panels, controls, layout, storefront presentation, and visual verification."
 user-invocable: true
 argument-hint: a short description of the UI to build
 ---
@@ -12,8 +12,11 @@ SPDX-License-Identifier: Apache-2.0
 # Build UI for Specs
 
 Use this skill to build Specs UI with UIKit 4.0 (Lens Studio 5.25+). The working
-UIKit contract — rules, modules, deprecated and removed API, examples — is
-`references/uikit-4.0.md`; read it before writing UI code.
+UIKit contract — rules, modules, deprecated and removed API, examples — is the
+installed UIKit package's README and `Docs/` (through `ensure-package-installed`'s
+**Package documentation handoff**); read them before writing UI code. When the docs
+do not show a pattern, read the package's own examples (`Scripts/Example/...`) through
+the same handoff. This skill carries no UIKit code.
 
 Load `/lens-api` for generic Lens TypeScript lifecycle, decorators, runtime
 SceneObjects, transforms, and events. Load `/scene-construction` when the task
@@ -25,34 +28,38 @@ generation, scripts, scene composition, and final verification.
 
 ## Load-bearing rules
 
-Re-confirm these right before you build; details and code are in
-`references/uikit-4.0.md`.
+Re-confirm these right before you build. Resolve concrete package behavior from
+the installed UIKit documentation (and its shipped examples). The rules below are
+CLAD design and verification rules; UIKit API names come from the package.
 
-1. **Use Flex/Grid layout, never absolute X/Y.** Follow the panel example in
-   `references/uikit-4.0.md`. Never place sibling elements by computing positions
-   from panel half-width/height; reserve local position changes for a small depth
-   offset.
+1. **Use Flex/Grid layout, never absolute X/Y.** Follow the installed package's
+   layout topic and its panel example. Never place
+   sibling elements by computing positions from panel half-width/height; reserve
+   local position changes for a small depth offset.
 2. **Separate stacked surfaces in Z, always, by construction.** Any panel that
    stacks >1 visual (plate + rows + button faces) MUST get a Canvas on the screen
    root plus one absolute `+Z` on the node that begins each stacked coplanar layer
    (Flex/Grid keep Z, so never stagger per nesting level), or coplanar transparent surfaces
    screen-door z-fight into a checkerboard. Invisible to every gate and to a
    no-preview session — do it unconditionally, don't wait to "see" it.
-3. **Follow UIKit's initialization order** (`references/uikit-4.0.md` rules 3–4).
-   Do not set initialization-dependent properties or subscribe to events before
-   the component is ready; never defer event wiring into an unbounded per-frame
-   retry.
-4. **Treat text size as typography, not world-space centimeters** (reference
-   rule 5) and verify the rendered result at the authored distance; a nonzero
+3. **Follow UIKit's initialization order** (the installed lifecycle topic). Do not set initialization-dependent
+   properties or subscribe to events before the component is ready; never defer
+   event wiring into an unbounded per-frame retry.
+4. **Treat text size as typography, not world-space centimeters** (the installed
+   content/theme topic) and verify the rendered result at the authored distance; a nonzero
    configured value is not proof that the text is legible.
-5. **Verify every layout child has nonzero cross-axis extent.** Call
-   `refreshChildren()` after adding rows, and confirm scrolling content is aligned
-   inside its clipping region.
+5. **Verify every layout child has nonzero cross-axis extent.** Refresh
+   data-driven content through the installed package's documented layout update
+   path, and confirm scrolling content is aligned inside its clipping region.
+   Reserve space for transient feedback before revealing it; verify the feedback
+   and the next action remain separate in both unanswered and answered states.
 6. **Author the UI in the scene; discover peers with the typed
    `getComponent(X.getTypeName())` in `OnStartEvent`,** never duck-typed
    `getComponents("Component.ScriptComponent")`. (`/lens-api`, `/scene-construction`.)
-7. **Icons only from `/icon-selector` or a text glyph** — never a hand-typed
-   `requireAsset` path, and never `requireAsset` at module top level.
+7. **Icons only from `/icon-selector` (a path the selector produced, or a
+   catalog icon from the installed Icons package wired as a `Texture` input) or
+   a text glyph** — never a guessed name or path, never `requireAsset` of a path
+   inside the Icons package, and never `requireAsset` at module top level.
 8. **One theme: System 3.0.** UIKit 4.0 ships only System 3.0 (`"System3"`).
    Never pass `"System2"`, `"System 2.0"` or `"SnapOS2"`, or a 2.0-only style
    (`PrimaryNeutral`, `Special`): they load as 3.0 with a warning, so the look
@@ -74,34 +81,35 @@ behavior, or when profiling shows a high-cardinality repeated element needs a
 lower-level implementation. Keep the
 surrounding panel and ordinary controls package-backed.
 
-## Install and check the packages
+## Load the installed package contract
 
-1. Invoke `/ensure-package-installed` for `UIKit`; UIKit 4.0 brings InteractionKit,
-   Motion and Icons as dependencies. Then confirm `InteractionKit` is installed.
-2. Record the installed UIKit and InteractionKit versions. On 4.0.x use
-   `references/uikit-4.0.md`. On a legacy `SpectaclesUIKit` project follow
-   `specs-package-renames` and keep the project on its legacy line.
-3. Before using a symbol that is not in the reference, confirm it in the installed
-   package's declarations under `Cache/TypeScript/Src/Packages/` (read-only; never
-   edit `Cache/`). A symbol remembered from another revision is not evidence.
+1. When the caller's input carries `package_docs`, take the installed versions
+   of the entries it holds (UIKit always; InteractionKit only when a module needs
+   InteractionKit's own API) and read its files; do not run the install check or
+   read the README again, and do not add a package the handoff left out. Otherwise invoke
+   [ensure-package-installed](../ensure-package-installed/SKILL.md) for `UIKit`
+   and `InteractionKit` (UIKit 4.0 brings InteractionKit, Motion and Icons as
+   dependencies; confirm InteractionKit is installed) and follow its **Package
+   documentation handoff**. Either way, follow its evidence contract. The
+   installed package is a packed `.lspkg`: its README and `Docs/` are not files
+   under `Packages/` or `Cache/`, so read any further topic only through the
+   handoff's `read-package-docs.ts` action, run with `ExecuteEditorCode` (`path` plus
+   `args: { package, files }`), never with `node` or `npx`.
+2. Record the installed UIKit version, and InteractionKit's when it was handed or
+   checked. Read the installed
+   layout and lifecycle topics before composing UI. On a legacy `SpectaclesUIKit` project follow `specs-package-renames`
+   rule 5 (recommend migrating; stay on the legacy line unless the user approves).
+3. When the installed docs do not cover a symbol or a composition, read UIKit's
+   examples topic and its own example scripts first, then the composed examples
+   (menus, grids, carousels, modal, card deck, chat list) in `InteractionKitExamples`,
+   UIKit's examples companion (in a build, only when the plan selected it and its
+   entry is in `package_docs`; otherwise it is a documentation gap), then use the gap
+   procedure in `ensure-package-installed`'s **Package documentation handoff**
+   (record the gap, then confirm with one `RecompileTypeScriptTool` run or the action's outline). A symbol
+   remembered from another revision is not evidence.
 
-Re-read the relevant section of the reference right before the build step that
-uses it; a read done early in a long run may have been compacted away.
-
-## Version-gate the checked-in helper
-
-`references/UIKitHelpers.ts` is a compatibility snapshot for the exact UIKit,
-InteractionKit, and Lens Studio versions stamped in its header. It is not a package API
-source and is not safe to copy into every project:
-
-1. Compare the installed UIKit and InteractionKit versions and the active Lens Studio
-   version with all three versions stamped in the helper header.
-2. Copy it only when all three versions match exactly, and still verify that
-   its imports resolve during the real type-check.
-3. On any mismatch, **do not copy the checked-in helper**. Author project-local
-   composition code from `references/uikit-4.0.md` and the installed declarations.
-
-Keep the helper and `references/uikit-4.0.md` in step with the shipped UIKit.
+Re-read the relevant installed docs right before the build
+step that uses them; a read done early in a long run may have been compacted away.
 
 ## Plan the UI
 
@@ -114,8 +122,8 @@ Before authoring:
 3. Define the data pushed from the experience into the UI and the user events
    emitted back.
 4. Choose a layout structure that adapts to content instead of relying on
-   hand-positioned siblings. Follow the panel-layout example in
-   `references/uikit-4.0.md`. Never place siblings with panel half-width/height math;
+   hand-positioned siblings. Follow the installed layout topic's panel example.
+   Never place siblings with panel half-width/height math;
    doing so overlaps or clips content and cannot be edited reliably in the
    Hierarchy.
 5. Choose a backing/window capability (`Frame` or `RoundedRectangle`) based on
@@ -165,7 +173,7 @@ hosts are in the scene.
 
 ## Apply version-independent Specs guidance
 
-Read `references/spectacles-spatial-design.md` for focal distance, usable
+Read `references/specs-spatial-design.md` for focal distance, usable
 display area, touch target sizing, additive-display color constraints, and
 typography guidance.
 
@@ -207,31 +215,31 @@ and collapses the panel regardless of the field's TS initializer (the
 Place that host **in front of the camera**. Lens Studio cameras look down **−Z**,
 so a world-space panel must sit at a *negative* Z: 110 cm out by default
 (`(0, 0, −110)`), 60 cm for panels the user pokes or pinches directly (distances are
-owned by `references/spectacles-spatial-design.md`); a host left at the origin or at **positive** Z is built
+owned by `references/specs-spatial-design.md`); a host left at the origin or at **positive** Z is built
 *behind* the viewer and renders nothing — with no error and a clean type-check, so
 nothing flags it. If the panel's whole subtree builds without error but you see
 nothing, suspect placement (behind camera / off to the side) before rebuilding the
 UI, and confirm the panel is actually visible in the preview, not merely present in
 the scene tree.
 
-Use `references/uikit-4.0.md` for every UIKit implementation decision. Use `/icon-selector` and `/font-selector` when the design calls for
+Use the installed UIKit docs (then its shipped examples) for every UIKit implementation decision. Use `/icon-selector` and `/font-selector` when the design calls for
 assets that are not already present. For an icon glyph, the only valid sources
-are the exact path `/icon-selector` produced (reference it verbatim — confirm the
-asset exists) or a text label. **Never `requireAsset` a path you typed yourself.**
-No package publishes a stable, guessable icon-path contract, so *any* hand-written
-`<Package>.lspkg/…` path — `Icons.lspkg/Iconography/<Category>/<name>.png`, an
-invented UIKit `Icons/<name>.png` path (UIKit 4.0 has no `Icons/` folder; its
-controls resolve iconography internally from the companion `Icons` package, whose
-catalog paths are not a consumer contract), or anything you did not receive from
-`/icon-selector` — fails at runtime with `Cannot find asset …` /
+are the path `/icon-selector` produced under `Assets/Icons/` (reference it
+verbatim — confirm the asset exists), a catalog icon from the installed `Icons`
+package declared as `@input <name>Icon: Texture` and listed in the module's
+inputs so the bootstrap step wires the icon step's UUID by reference (never
+loaded with `requireAsset`: a path inside the packed package does not resolve),
+or a text label. **Never `requireAsset` a name or path you guessed.** The Icons
+package docs own the catalog and the wiring (route through `/icon-selector`). A guessed path — including an invented UIKit `Icons/<name>.png`
+(UIKit 4.0 has no `Icons/` folder; its controls resolve iconography internally
+from the companion `Icons` package) — fails at runtime with `Cannot find asset …` /
 `Failed to resolve dependency …`, and the compiler cannot catch it (`requireAsset`
-returns `any`). Substituting a *different* invented path after one is rejected is
-the same mistake; the rule is categorical, not a blocklist of known-bad strings.
+returns `any`). Substituting a *different* guessed path after one is rejected is
+the same mistake.
 Never call `requireAsset` at **module top level** either — a miss throws during
 import and takes the whole component down, surfacing as an unrelated
 "`<panel> not found. Check scene wiring.`"; load the asset inside a lifecycle
-method. If `/icon-selector` yields no asset, use a text glyph — do not guess a
-path.
+method. If nothing fits, use a text glyph — do not guess a path.
 
 Prefer a thin compiling vertical slice before filling in every screen state:
 one package import, one initialized surface, and one wired interaction. When a compile error points at UIKit usage, check the reference and the installed
@@ -290,16 +298,18 @@ and installed version.
    handler actually fires. Resolve an inert control with the reference's initialization rules
    rather than guessing a retry.
 7. Resize, move, follow, scroll, or reopen UI where those capabilities apply.
-8. Check empty, long-text, error, and maximum-value states.
+8. Check empty, long-text, error, and maximum-value states, including the longest
+   timer format and the full connection-status label in a shared controls row.
 
-If behavior differs from `references/uikit-4.0.md`, report the installed package
-version and the observed mismatch.
+If behavior differs from the installed UIKit docs, report the installed package
+version and the observed mismatch as a documentation gap.
 
 Append this evidence to the build handoff or final report. Never infer a value;
 use `unknown` or `false` when the tool result did not establish it.
 
 ```yaml
 ui_packages:
-  UIKit: {installed_version: <version | unknown>, contract: references/uikit-4.0.md, imports_verified: <true | false>}
+  UIKit: {installed_version: <version | unknown>, contract: installed UIKit docs, imports_verified: <true | false>}
   InteractionKit: {installed_version: <version | unknown>}
+package_doc_provenance: {}  # installer evidence contract
 ```

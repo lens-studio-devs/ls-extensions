@@ -1,7 +1,7 @@
 ---
 name: specs-27-migration
 description: >
-  Migrate a Lens project from Spectacles (2024) to SPECS 27 APIs: WebView, Remote Media,
+  Migrate a Lens project from Spectacles (2024) to SPECS 27 APIs: InternetModule (fetch/HTTP), Remote Media,
   Camera, Depth, Motion Controller, SyncKit, VoiceML→ASR, RemoteReferenceAsset→Supabase.
   Use when migrating or porting a Lens to SPECS 27, or about deprecated APIs.
 user-invocable: true
@@ -188,9 +188,16 @@ Do not continue past this point in the current session.
 > name, and only one copy of each package may remain. The update action leaves legacy-named
 > packages untouched (`blockedLegacy`); move them to 4.0 with `/specs-package-renames` rule 5.
 
+**Legacy packages first.** If the project has any pre-4.0 Specs package (a legacy name in
+`/specs-package-renames`), follow its **rule 5** before anything else: recommend moving the
+project to the 4.0 line once (the 4.0 packages ship the docs the agent builds from; legacy
+ones don't), and migrate only with the user's approval. Never Pull Update a legacy package:
+an in-place update crashes Lens Studio. If the user declines, keep the legacy packages,
+skip them here, and record the documentation gap.
+
 With the project now on the latest Lens Studio version (and the editor restarted so MCP
-tools are available), bring every installed package to the latest available Asset Library
-version. Newer package versions may already include SPECS 27 API support and can reduce
+tools are available), bring every other installed package to the latest available Asset
+Library version. Newer package versions may already include SPECS 27 API support and can reduce
 the number of code changes needed in later steps.
 
 **This step requires a running Lens Studio MCP connection** (the `ExecuteEditorCode` MCP tool).
@@ -255,29 +262,32 @@ Invoke the `RecompileTypeScriptTool` MCP tool and inspect the error list.
   3b is clean).
 - No errors → skip to Step 4.
 
-#### 3b. Fix bare-name package import paths
+#### 3b. Fix package import paths
 
-Read `references/package-path-suffix.md` and apply its detection + replacement procedure.
-This reference is **generic** — it works for any package, not just SIK. After the
-replacement, return to **3a**.
+Imports follow the **installed** package folder name (`/specs-package-renames` rule 3):
+`<Package>.lspkg/<path>`. Take the exact module paths from that package's installed docs
+(its components/imports topic), read through `ensure-package-installed`'s **Package
+documentation handoff**; when the docs do not list a module, list the package's own
+source with the handoff's `source: true` and use the real path. Never guess a path.
+After the replacement, return to **3a**.
 
 #### 3c. Resolve `TS2339` errors
 
 For each unique `Property '<X>' does not exist on type '<Class>'` error:
 
-1. **Check if the package itself declares `<X>`.**
+1. **Check whether the installed package declares `<X>`.** Installed packages are
+   packed, so `grep` on `Assets/` or `Packages/` cannot see inside them. Use
+   `ensure-package-installed`'s **Package documentation handoff**: read the package's
+   API-status / deprecated-and-removed topic and its README's migration or rename notes
+   first; then, if needed, list and read its source (`source: true`) to find `<X>`.
 
-   ```bash
-   grep -rn "<X>" "Assets/<Package>.lspkg/" 2>/dev/null
-   ```
-
-   - **Hits inside the package** → the property exists under a different access path
-     or was moved. This is package API drift. For SIK, read `references/sik-api-drift.md`
-     for the known mapping table. For other packages, search the package source for the
-     likely replacement and consult that package's own changelog.
-   - **No hits** → the property was never declared by the package. It's a custom
-     user-attached field. Read `references/custom-fields-on-packages.md` for the
-     option set; **do not auto-apply** — present options to the user and let them choose.
+   - **Documented as renamed, moved or removed** → apply the replacement the package's
+     docs give. This is package API drift; the package owns it.
+   - **Not in the package at all** → the property was never declared by the package.
+     It's a custom user-attached field. Read `references/custom-fields-on-packages.md`
+     for the option set; **do not auto-apply** — present options to the user and let
+     them choose.
+   - **Present in source but undocumented** → use it, and record a documentation gap.
 
 2. Apply the chosen fix.
 
@@ -313,10 +323,9 @@ grep -rn "<Pattern>" Assets --include="*.ts" --include="*.js" \
   | grep -v "\.lspkg/"
 ```
 
-This rule matters most for `MotionController`: in any Lens that uses SpectaclesInteractionKit,
-SIK consumes `MotionControllerModule` internally for the mobile-phone input path. Those hits
-live in `Assets/SpectaclesInteractionKit.lspkg/Providers/MobileInputData/` and do **not** mean
-the Lens depends on a motion controller — they're SIK plumbing. Filter them out before deciding
+This rule matters most for `MotionController`: an interaction package can consume
+`MotionControllerModule` internally for a mobile input path. Hits inside a package folder do
+**not** mean the Lens depends on a motion controller — they're package plumbing. Filter them out before deciding
 whether the Motion Controller migration applies.
 
 If after filtering a pattern has zero remaining matches, treat its migration area as not
@@ -324,8 +333,8 @@ applicable in Step 5.
 
 | Pattern to search | Migration area |
 |---|---|
-| `RemoteServiceModule` | WebView / fetch / WebSocket / HTTP |
-| `remoteServiceModule` | WebView / fetch / WebSocket / HTTP (instance refs) |
+| `RemoteServiceModule` | fetch / WebSocket / HTTP |
+| `remoteServiceModule` | fetch / WebSocket / HTTP (instance refs) |
 | `loadAsImageTexture` | Remote Media |
 | `loadAsVideoTexture` | Remote Media |
 | `loadAsGltfAsset` | Remote Media |
@@ -377,12 +386,12 @@ Show the user what changed after each area.
 
 ---
 
-#### WebView / fetch / WebSocket / HTTP
+#### fetch / WebSocket / HTTP
 
 **Summary:** Direct module swap — `RemoteServiceModule` → `InternetModule`. Method signatures
 are identical. Exception: `createAPIWebSocket` stays on `RemoteServiceModule`.
 
-**Procedure:** read `references/migration-webview-internet.md`.
+**Procedure:** read `references/migration-fetch-internet.md`.
 
 ---
 
@@ -429,11 +438,11 @@ they want the no-controller notification shown.
 
 #### SyncKit StorageProperty Generics
 
-**Summary:** Type-only change — generics take a `StorageTypes` enum member instead of a
-TS primitive; runtime values stay as primitives, so only annotations and `propertyType`
-arguments change.
-
-**Procedure:** read `references/migration-synckit-storage.md`.
+**Summary:** Type-only change between SyncKit lines (storage property generics and
+`propertyType` arguments). The installed SyncKit owns the current form: read its storage
+topic and API status through `ensure-package-installed`'s **Package documentation
+handoff**, then its examples if needed, and update annotations to match. Runtime values
+are unaffected.
 
 ---
 
@@ -597,7 +606,7 @@ Migration Summary
     - Bare-name import paths:      N files updated  (or: not applicable)
     - Package API drift (TS2339):  N files updated  (or: not applicable)
     - Custom user fields:          N sites fixed via <chosen option>  (or: not applicable)
-[x] WebView / fetch / HTTP:        N files updated  (or: not applicable)
+[x] fetch / HTTP:                N files updated  (or: not applicable)
 [x] Remote Media (URL->Resource):  N files updated  (or: not applicable)
 [x] Remote Assets (Snap Cloud):    manual steps provided  (or: not applicable)
 [x] Camera:                        N files updated  (or: not applicable)

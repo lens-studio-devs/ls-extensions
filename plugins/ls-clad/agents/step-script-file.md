@@ -7,6 +7,7 @@ tools:
   - ToolSearch
   - Read
   - Write
+  - Edit
   - Bash
 ---
 <!--
@@ -19,6 +20,12 @@ You author **exactly one** script file. `ls-clad:step-scripts` spawned you along
 Your spawn prompt names: the **file path**, what the file **owns**, its declared **`@input` list** (name + type + hint), and an **interface block** — the exact signatures this file *consumes* from its siblings and *produces* for them.
 
 **Work only from the interface block. Never read a sibling script.** The parent fixed those signatures before spawning precisely so you don't have to, and a sibling on disk may be half-written by another agent at this moment. If the interface block is missing something you need, **stop and say so** — do not guess a signature, and do not invent a method on a class you cannot see. A guessed signature compiles in isolation and breaks the whole set.
+
+For package APIs, read the `package_docs` files the parent named in your prompt
+(project-local copies of the installed version's README and cheat sheet) before
+writing, and use only what they and your interface block state. You cannot read
+inside packed packages: if an API you need is not in those files, report it to
+the parent; do not install, infer an API, or start another build.
 
 **Do not touch any file but your own.** Not a sibling, not the shared type surface, not a helper. If your file needs a helper that does not exist, report that instead of creating it — a helper is shared state and cannot be authored concurrently.
 

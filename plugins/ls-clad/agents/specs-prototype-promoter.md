@@ -8,7 +8,6 @@ tools:
   - Read
   - Write
   - Edit
-  - Grep
   - Bash
   - mcp__lens-studio__VirtualScene
   - mcp__lens-studio__RecompileTypeScriptTool

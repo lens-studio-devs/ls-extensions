@@ -16,7 +16,7 @@ and notify users when no motion controller is connected.
 - `MotionController`
 
 **Always filter out matches inside `.lspkg/` directories** — those are package-internal
-uses (most commonly SIK's `Assets/SpectaclesInteractionKit.lspkg/Providers/MobileInputData/`)
+uses (for example an interaction package's mobile input provider)
 and do not represent a Lens-level dependency on a motion controller. The package owns its
 own migration through the package update in Step 2.
 

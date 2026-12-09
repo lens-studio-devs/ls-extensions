@@ -17,7 +17,7 @@ The two-phase design separates concerns cleanly: Phase 1 handles **Automated Ano
 
 Auto-triggers when a request mentions:
 - `.pftrace` or `.perfetto-trace` file extensions
-- "Perfetto", "Mobile Lens Profiler", "Spectacles Monitor"
+- "Perfetto", "Mobile Lens Profiler", "SPECS Monitor", "Spectacles Monitor"
 - "frame drops", "jank", "LAT" (Lens Activation Time)
 - "trace performance analysis"
 
@@ -59,11 +59,11 @@ The script opens the trace using Google's `perfetto` Python library, which loads
 
 ### Capture profile detection
 
-Before any frame analysis, the script auto-detects whether the trace is from **Spectacles** or **Mobile Lens Profiler** by scoring keywords found in thread names, slice names, and metadata. For example:
-- `"spectacles"` → +55 Spectacles points
+Before any frame analysis, the script auto-detects whether the trace is from **Specs** or **Mobile Lens Profiler** by scoring keywords found in thread names, slice names, and metadata. For example:
+- `"spectacles"` → +55 Specs points
 - `"lensactivation"` → +15 Mobile points
 
-Whichever side wins by 18+ points determines the profile. This matters because frame budgets differ: Spectacles targets 60fps (16.7ms/frame), mobile targets 30fps (33.3ms/frame).
+Whichever side wins by 18+ points determines the profile. This matters because frame budgets differ: Specs targets 60fps (16.7ms/frame), mobile targets 30fps (33.3ms/frame).
 
 ### SQL queries and what they produce
 
@@ -203,12 +203,12 @@ If you find that important Lens operations aren't surfacing in `topSlices`, chec
 
 ### Tuning capture profile detection
 
-If the Spectacles/mobile auto-detection is wrong for a new trace type, update the `rules` list in `_infer_capture_profile()` in `analyze_lens_trace.py`. Each rule is a tuple of `(substring, spectacles_points, mobile_points, label)`.
+If the Specs/mobile auto-detection is wrong for a new trace type, update the `rules` list in `_infer_capture_profile()` in `analyze_lens_trace.py`. Each rule is a tuple of `(substring, spectacles_points, mobile_points, label)`.
 
 ### Adjusting frame budgets
 
 Frame budget thresholds are derived from `captureProfile` in `_analyze_trace()`:
-- `slow_frame_budget_ms = 16.67` for Spectacles, `33.3` for mobile
+- `slow_frame_budget_ms = 16.67` for Specs, `33.3` for mobile
 - LAT target is hardcoded at 200ms in `thresholds.latTargetMs`
 
 ### Adding new Phase 2 SQL recipes

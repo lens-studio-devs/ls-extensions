@@ -84,11 +84,16 @@ legacy package. SyncKit keeps `SSK`. Engine modules such as `SpectaclesKitModule
 4. **New 5.25 projects use the 4.0 names.** Install `UIKit` first: UIKit 4.0 brings
    InteractionKit, Motion and Icons as its dependencies. Then check InteractionKit is present
    before installing it separately.
-5. **Never update a legacy package in place.** A Pull Update on a legacy package swaps in the
-   4.0 package under the legacy file name and crashes Lens Studio
-   (`/update-lens-packages` blocks it). By default keep the legacy packages, build on them, and
-   tell the user the project is on the legacy line. Move a project to 4.0 only when the user
-   asks, in this order:
+5. **Legacy projects: recommend migrating, never migrate without approval.** This rule owns
+   the legacy policy; other skills link here. Never update a legacy package in place: a Pull
+   Update swaps in the 4.0 package under the legacy file name and crashes Lens Studio
+   (`/update-lens-packages` blocks it). When a project is on legacy packages, **ask once per
+   project** (the legacy frameworks move together: UIKit 4.0 brings InteractionKit, Motion and
+   Icons) whether to migrate to the 4.0 line, and say why: the 4.0 packages ship the README and
+   `Docs/` the agent builds from; legacy packages ship none, so every package API would come from
+   reading installed source. If the user declines, keep building on legacy with the legacy
+   spellings, record a documentation gap per package used, and read the installed source for that
+   task. If the user approves, migrate in this order:
    1. Remove each legacy package file with `/update-lens-packages` → `actions/remove-package.ts`
       (`packageFile: "SpectaclesUIKit.lspkg"`, then `SpectaclesInteractionKit.lspkg`, and so on).
    2. Install the 4.0 packages per rule 4 (`/ensure-package-installed`, `UIKit` first).

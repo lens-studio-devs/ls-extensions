@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "package-docs.schema.json",
+  "title": "package_docs",
+  "description": "The packages[] result of collect-package-docs.ts, forwarded unchanged to build steps as package_docs: one entry per selected package.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["package"],
+    "properties": {
+      "package": { "type": "string", "minLength": 1, "description": "Installed package name." },
+      "version": { "type": "string", "minLength": 1, "description": "Installed version the docs were read from." },
+      "file": { "type": "string", "minLength": 1, "description": "Absolute path of the collected docs file under <project>/.clad/package-docs/." },
+      "bytes": { "type": "integer", "minimum": 0 },
+      "included": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Package-relative paths whose text is in the file, in order." },
+      "omitted": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Requested paths left out of the file (did not fit or failed to read)." },
+      "truncated": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["path", "nextOffset"], "properties": { "path": { "type": "string", "minLength": 1 }, "nextOffset": { "type": "integer", "minimum": 1 } } }, "description": "Included files cut at the cap; read the rest with read-package-docs.ts and offset: nextOffset." },
+      "topics": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Other Docs/ files the package ships; read on demand with read-package-docs.ts." },
+      "examples": { "type": "integer", "minimum": 0, "description": "Example files this package carries itself." },
+      "gap": { "type": "string", "minLength": 1, "description": "Set when the package ships no README and no Docs/." },
+      "error": { "type": "string", "minLength": 1, "description": "Not installed, ambiguous copies, no doc readable, or a write failure." }
+    },
+    "anyOf": [
+      { "required": ["version", "file", "included"] },
+      { "required": ["gap"] },
+      { "required": ["error"] }
+    ]
+  }
+}

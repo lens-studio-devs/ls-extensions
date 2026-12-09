@@ -5,13 +5,21 @@ SPDX-License-Identifier: Apache-2.0
 
 # Lens Studio — Instantiation Patterns Reference
 
-Sourced from `Essentials/Assets/Instantiation/TS/`.
+The patterns below use engine APIs only (`ObjectPrefab.instantiate(parent)`, transforms and
+`vec3`), so they need no package. Write them inline for start-time, pooled, runtime-driven or
+data-driven spawning.
+
+The `Instantiation` package offers the same start-time layouts (circle area, perimeter, arc and
+slices, lines, 2D/3D grids, random points in or on a box or sphere, collider fill) as
+inspector-configured components. Choose the package only when the user wants those components
+in the project; the package spawns once at start, does not pool, and does not re-layout at
+runtime. To use the package, invoke `/ensure-package-installed Instantiation` and follow the
+installed README and `Docs/` for its components and inputs.
 
 ## Spawn in a circle area
 ```typescript
-// CircleAreaInstantiatorTS.ts
 @component
-export class CircleAreaInstantiatorTS extends BaseScriptComponent {
+export class CircleAreaSpawner extends BaseScriptComponent {
   @input center: SceneObject
   @input prefab: ObjectPrefab
   @input numberOfPrefabs: number = 10
@@ -40,7 +48,6 @@ export class CircleAreaInstantiatorTS extends BaseScriptComponent {
 
 ## Spawn on a line with fixed spacing
 ```typescript
-// InstantiateAlongLineWithFixedDistanceTS.ts
 for (let i = 0; i < count; i++) {
   const t = i / (count - 1)
   const pos = start.add(end.sub(start).uniformScale(t))
@@ -50,7 +57,6 @@ for (let i = 0; i < count; i++) {
 
 ## Spawn on a 3D grid
 ```typescript
-// InstantiateOn3DGridsTS.ts
 for (let x = 0; x < cols; x++)
 for (let y = 0; y < rows; y++)
 for (let z = 0; z < depth; z++) {
@@ -61,7 +67,6 @@ for (let z = 0; z < depth; z++) {
 
 ## Spawn on sphere surface
 ```typescript
-// RandomPointsOnSphereSurfaceTS.ts
 function randomOnSphere(center: vec3, radius: number): vec3 {
   const theta = Math.random() * Math.PI * 2
   const phi   = Math.acos(2 * Math.random() - 1)
@@ -73,7 +78,7 @@ function randomOnSphere(center: vec3, radius: number): vec3 {
 }
 ```
 
-## Destruction with delay (from HookUpButtonsEventsTS.ts)
+## Destruction with delay
 ```typescript
 const instance = prefab.instantiate(null)
 const ev = this.createEvent('DelayedCallbackEvent')

@@ -23,7 +23,7 @@ SPDX-License-Identifier: Apache-2.0
 
 Mixing the two APIs produces code that compiles but silently fails at runtime — property names look similar but resolve to different things. For example, `obj.localTransform.position` (Editor API) and `obj.getTransform().getLocalPosition()` (Lens API) both access position, but using the wrong one in the wrong runtime returns undefined or throws.
 
-This skill and its `references/` files are the primary source for the Lens runtime API. For specific type signatures not covered here, check the Lens API types file in the project's `Support/` directory — its filename depends on the LS edition: `StudioLib.d.ts` in public Lens Studio, `StudioLib_Internal.d.ts` in internal Lens Studio (some internal projects ship both). Discover it with `Glob pattern="**/Support/StudioLib*.d.ts"` rather than hardcoding either name. Read the matching reference file first (see table at bottom).
+This skill and its `references/` files are the primary source for the Lens runtime API. For specific type signatures not covered here, check the Lens API types file in the project's `Support/` directory — its filename depends on the LS edition: `StudioLib.d.ts` in public Lens Studio, `StudioLib_Internal.d.ts` in internal Lens Studio (some internal projects ship both). Discover it with `find . -maxdepth 3 -path '*/Support/StudioLib*.d.ts'` rather than hardcoding either name. Read the matching reference file first (see table at bottom).
 
 ---
 
@@ -76,8 +76,6 @@ those recipes — never invent an API.**
 ## Component Anatomy
 
 ```typescript
-import { IK } from 'InteractionKit.lspkg/IK' // IK = InteractionKit (not inverse kinematics)
-
 @component
 export class MyComponent extends BaseScriptComponent {
   // --- Inspector-exposed inputs ---
@@ -159,14 +157,11 @@ literals. The TypeScript compiler accepts them, but Lens Studio's component
 compiler rejects them at import time.
 
 **A required `@input`'s runtime value is the serialized scene value, not your TS
-field initializer.** `@input width: number = 40` sets the Inspector default at
-author time only; once the component is on a SceneObject, an input never set in
-the Inspector reads `0` / `""` / `null` at runtime — not your `= 40`. This fails
-silently: a panel sized from an unset input builds `width × height = 0 × 0` and
-renders nothing, with a clean type-check and no error. Set the value at the point
-the component is configured — type it into the input in the Inspector (which
-serializes it into the scene), or assign it in the code that creates the
-component — not via the class-field default.
+field initializer.** `@input width: number = 40` is captured once, when the input
+is first serialized onto the component; later edits to the `= 40` don't reach
+components that already have it (unless the `@input` is removed and re-added).
+Set the value where the component is configured — in the Inspector, or in the
+code that creates the component — not via the class-field default.
 
 ### Input arrays
 
@@ -409,7 +404,7 @@ export class ScoreManager extends BaseScriptComponent {
 - **`createEvent` registers a persistent event — create each one once, never in a per-frame/per-tick path.** Repeated calls accumulate and never auto-clean, so creating an event inside `update` (or any per-tick code) leaks. Create your events once in `onAwake` and reuse them.
 - **Don't assume a capability is missing.** Real-world date/time (`Date`) and cross-session persistence both exist — don't fabricate timestamps.
 - **Don't guess a member name on any class — grep `Support/StudioLib.d.ts` for the real one.** Guessed names pass a plain transpile but fail a real type-check. Common example: `SceneObject` has **no** `removeComponent` (destroy a component via the component's own `destroy()`, not the object). When unsure of any member — on `Text`, `SceneObject`, or anything else — look it up rather than trust a plausible-sounding name.
-- **`Component.Text.size` is a font-scale number in the tens, NOT centimeters; small values render microscopic.** Readable world-space label text needs `text.size` roughly 36-72 (caption ~32, body ~48, title ~64-72) on a ~30-40 cm panel. Setting `text.size = 5..12` because it looks "panel-sized in cm" is a recurring bug: the text renders far too small to read even though it compiles and is present in the scene. This is the same scale family as UIKit's `ElementContent.textSize` (its readable bands are in `/specs-build-ui` → `references/uikit-4.0.md`); do not confuse either with a cm dimension. The text's rectangular bounds come from its `ScreenTransform`'s rect when one is attached, otherwise `Text.layoutRect`: look those members up in `Support/StudioLib.d.ts`.
+- **`Component.Text.size` is a font-scale number in the tens, NOT centimeters; small values render microscopic.** Readable world-space label text needs `text.size` roughly 36-72 (caption ~32, body ~48, title ~64-72) on a ~30-40 cm panel. Setting `text.size = 5..12` because it looks "panel-sized in cm" is a recurring bug: the text renders far too small to read even though it compiles and is present in the scene. This is the same scale family as UIKit's `ElementContent.textSize` (its readable bands are in the installed UIKit docs); do not confuse either with a cm dimension. The text's rectangular bounds come from its `ScreenTransform`'s rect when one is attached, otherwise `Text.layoutRect`: look those members up in `Support/StudioLib.d.ts`.
 
 ---
 
@@ -426,11 +421,12 @@ export class ScoreManager extends BaseScriptComponent {
 | Animation: tweens built in code (native `AnimationCurve` → `AnimationPlayer`, no library), skeletal playback of imported clips, the `frames:0` T-pose trap | `references/animation-playback.md` |
 | Physics raycasting, surface alignment (Specs) | `references/world-query.md` |
 | Bitmoji, Dynamic Response | `references/user-context.md` |
-| Performance optimization, profiling | `references/performance.md` |
+| Performance optimization — assets, rendering, profiling | `references/performance.md` |
+| **Specs only:** script performance rules — native-call cost, allocations, object shape, per-frame gating, lifecycle; rule IDs (`PF3`, …) + pre-merge checklist | `references/js-performance-rules.md` (`[HIGH]` rules only, one line each: `references/js-performance-quickref.md`) |
 | Debugging — compile/runtime errors, `@input` not assigned, missing component, event timing | `references/debugging.md` |
 | Cross-script access, TS-to-JS, require() | `references/component-access-patterns.md` |
 | Geometry helpers, line drawing, dot product | `references/runtime-geometry-patterns.md` |
-| Specs build-flow runtime patterns — `requireAsset` semantics, GLB 100× scale formula, IK `.lspkg` imports + `getTypeName()`, root −Z / child +Z depth idiom, `isNull()`, audio playback modes, `faceDirection` yaw | `references/specs-runtime-patterns.md` |
+| Specs build-flow runtime patterns — `requireAsset` semantics, GLB 100× scale formula, package-import and component-creation routing, root −Z / child +Z depth idiom, `isNull()`, audio playback modes, `faceDirection` yaw | `references/specs-runtime-patterns.md` |
 | Quick API lookup (method signatures) | `references/api-cheatsheet.md` |
 | Naming, file organization, Inspector layout (`@ui.label`/`@ui.group_start`), import order, DO-NOTs | `references/conventions.md` |
 | Reading and interpreting Lens Studio log output you wrote with `console.*` / `print()` | sibling skill `ls-clad:lens-log-analysis` |

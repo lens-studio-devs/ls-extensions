@@ -24,21 +24,19 @@ the options below to the user and let them choose.**
 
 ## Detection
 
-After updating packages, fixing import paths (`package-path-suffix.md`), and
-applying known API renames (`sik-api-drift.md`), recompile. Remaining `TS2339`
+After updating packages, fixing import paths (SKILL.md step 3b), and applying the
+API renames the installed package documents (step 3c), recompile. Remaining `TS2339`
 errors are candidates.
 
 For each error like `Property '<prop>' does not exist on type '<Class>'`:
 
-1. **Confirm the package never declared the property.** If the new package
-   source mentions it, it's API drift — see `sik-api-drift.md`, not this
-   document.
+1. **Confirm the package never declared the property.** Installed packages are packed, so
+   search them through `ensure-package-installed`'s **Package documentation handoff**: its
+   docs first, then its source (`source: true`, read the files that could declare it). If the
+   package mentions it, it's API drift — apply the package's documented replacement (step 3c),
+   not this document.
 
-   ```bash
-   grep -rn "<prop>" "Assets/<Package>.lspkg/" 2>/dev/null
-   ```
-
-   Zero hits means it's a custom field.
+   Not found anywhere in the package means it's a custom field.
 
 2. **Find where it's written.** Any TypeScript assignment to that property.
 

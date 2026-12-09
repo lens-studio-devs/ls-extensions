@@ -26,6 +26,7 @@ Reference: `Spatial Image/`, `Depth Cache/`
 - Sending the cached color frame to Gemini / OpenAI / DALL·E for vision or grounding → load `specs-ai-remote-service`. This skill stops at producing a `Texture` and a pixel→world function; the AI side lives there.
 - Surface placement against real-world geometry (raycasts vs. depth) → load `specs-world-query`.
 - Color-camera frame access details (request flow, `CameraTextureProvider`) → load `specs-camera`.
+- A complete speech → depth snapshot → Gemini → world-label sample ships as the `GuidedInstructions` package, with its own documented `DepthCache` variant (it reads a different left camera stream than the helper below). To reuse it, invoke [ensure-package-installed](../ensure-package-installed/SKILL.md) and follow the installed docs; do not mix its script with this skill's copy.
 
 ---
 
@@ -210,7 +211,7 @@ Scene
 
 **Project settings:**
 - Enable **Camera access** in Project Info (this disables open internet — use Extended Permissions during development if you also need network).
-- Add **Interaction Kit** only if you want pinch / hand input to trigger snapshots; otherwise not required.
+- No package is required for a pinch trigger: bind the engine `GestureModule` pinch events (signatures in `Support/StudioLib.d.ts`; they fire on device only). Add InteractionKit only when the trigger is an object the user targets, and wire it from its installed docs ([Package documentation handoff](../ensure-package-installed/SKILL.md#package-documentation-handoff)).
 - Lens Studio Preview does **not** stream depth — test on-device.
 
 ---
@@ -230,7 +231,7 @@ How it works:
 
 **Gravity-aligned pose (important):** on current Specs the depth frame's pose is gravity-aligned, so always feed `depthFrameData.deviceCamera.pose` into your pixel math (`deviceRefFromCamera = depthDeviceCamera.pose`). Skipping it doesn't stop frames — it just makes projected points drift/tilt.
 
-**Freeze pattern:** call `session.stop()` / `session.start()` (e.g. on pinch) to freeze and resume the cloud — useful for inspecting a single capture.
+**Freeze pattern:** call `session.stop()` / `session.start()` to freeze and resume the cloud — useful for inspecting a single capture. `DepthTextureHandler.ts` exposes this as `toggleFreeze()` and binds it to a `GestureModule` pinch release with either hand on Specs and to a tap in the editor Preview and on a phone.
 
 ---
 

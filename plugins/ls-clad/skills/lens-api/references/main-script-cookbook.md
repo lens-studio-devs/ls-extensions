@@ -48,7 +48,7 @@ do not invent new APIs.
 | audio | `audio.play(1)` (SFX), `bgMusic.volume = 0.4; bgMusic.play(-1)` (loop) |
 | attach a WAV to audio | `const ac = obj.createComponent("Component.AudioComponent") as AudioComponent; ac.audioTrack = requireAsset("../GeneratedSFX/X.wav") as AudioTrackAsset` — the property is `audioTrack` (NOT `audioTrackAsset`, NOT `trackAsset`) |
 | collider | `obj.createComponent("Physics.ColliderComponent")` + `Shape.createBoxShape()` (set `shape.size = new vec3(cm,cm,cm)`, assign `collider.shape = shape` — the property is `shape`, NOT `box`) |
-| pinch/tap on an object | IK `Interactable` (recipe R3 — always `createComponent(Interactable.getTypeName())`, never `createComponent("Interactable")`) |
+| pinch/tap on an object | InteractionKit `Interactable`, per the installed InteractionKit docs (recipe R3) |
 
 **These do NOT exist — never call them:** `getElapsedTime()`, `setGameLoop`,
 `Physics.BodyType`, `Material.create()`, `createDefaultMaterial()`,
@@ -78,21 +78,23 @@ const item = ITEM_PREFAB.instantiate(this.sceneObject)
 item.getTransform().setLocalPosition(new vec3(0, 0, -110))
 ```
 
-**R3 — pinch/tap on an object (IK Interactable, works with mouse in preview)**
+**R3 — pinch/tap on an object (InteractionKit; works with mouse in preview)**
+
+The object needs a collider so it is targetable (engine API):
 ```typescript
-import { Interactable } from "InteractionKit.lspkg/Components/Interaction/Interactable/Interactable"
-// object needs a collider so it is targetable:
 let collider = obj.getComponent("Physics.ColliderComponent")
 if (!collider) {
   collider = obj.createComponent("Physics.ColliderComponent")
   const shape = Shape.createBoxShape(); shape.size = new vec3(10, 10, 10)  // cm
   collider.shape = shape
 }
-let inter = obj.getComponent(Interactable.getTypeName()) as Interactable
-if (!inter) inter = obj.createComponent(Interactable.getTypeName()) as Interactable
-// subscribe inside OnStartEvent (specs-interaction-recipes §1 init-order rule)
-inter.onTriggerStart.add(() => this.onPicked(obj))
 ```
+Then add the interactable and subscribe to its events exactly as the installed InteractionKit
+docs show: run `/ensure-package-installed InteractionKit` and follow its **Package documentation
+handoff** (read the topics its README links). If the installed version does not document
+`Interactable`, that is a gap to record before reading its source. Call `this.onPicked(obj)` from
+the trigger handler. The package docs own the import path,
+component creation, event names, and ordering rules; do not write them from memory.
 
 **R4 — proximity / passed-through scoring**
 ```typescript
@@ -132,8 +134,6 @@ export class GameRules { static MAX = 10; scoreFor(d: number): number { return d
 
 ```typescript
 import { GameUI } from "./GameUI"
-import { Interactable } from "InteractionKit.lspkg/Components/Interaction/Interactable/Interactable"
-
 const ITEM_PREFAB = requireAsset("../GeneratedMeshes/Item.glb") as ObjectPrefab
 
 @component
@@ -180,8 +180,8 @@ export class CollectGame extends BaseScriptComponent {
       const shape = Shape.createBoxShape(); shape.size = new vec3(12, 16, 12)
       collider.shape = shape
     }
-    const inter = item.createComponent(Interactable.getTypeName()) as Interactable
-    inter.onTriggerStart.add(() => this.collect(item))
+    // Make `item` pinchable/tappable and call this.collect(item) from its trigger event —
+    // wired per the installed InteractionKit docs (recipe R3); the collider above comes first.
     this.items.push(item)
   }
 

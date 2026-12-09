@@ -101,7 +101,7 @@ scene-graphql { query: `mutation {
 // An ARRAY-typed input takes an array instead: value: ["<uuid1>", "<uuid2>", …].
 ```
 
-`@input scorePanel!: ScorePanelUI` typed as the UI class resolves at runtime via Lens Studio's [@input + class-type pattern](https://developers.snap.com/lens-studio/features/scripting/accessing-components#accessing-typescript-from-typescript). **Wiring a script-component-typed input reliably: use `scene-graphql setProperty(id, propertyPath, valueType: REFERENCE, value: "<targetScriptComponentUUID>")` — the `value` shape matches the property's arity, so a single reference is a plain string UUID and an array-typed input is an array of UUIDs (`["<uuid1>", …]`); the single-element array form `["<uuid>"]` for a scalar ref returns `success: false` and binds nothing. Read it back to confirm it bound** (SKILL wiring steps 7–8a). Do **NOT** wire it with a `modify` value of `@component:<path>/<ScriptName>` — every script component is *type* `ScriptComponent`, so `<ScriptName>` is not a resolvable component-type there; VirtualScene returns `applied`/no-error and binds nothing, and the lens crashes at runtime with `Input <field> was not provided`. The `modify` block above is for SceneObject refs (`@sceneObject:`), asset/texture refs, and scalar tunables; array and script-component refs go through the `scene-graphql` REFERENCE path and are verified by read-back — never trust the `applied` count for a reference property.
+`@input scorePanel!: ScorePanelUI` typed as the UI class resolves at runtime via Lens Studio's [@input + class-type pattern](https://docs.lensstudio.com/develop/foundation/scripting/accessing-components#accessing-typescript-from-typescript). **Wiring a script-component-typed input reliably: use `scene-graphql setProperty(id, propertyPath, valueType: REFERENCE, value: "<targetScriptComponentUUID>")` — the `value` shape matches the property's arity, so a single reference is a plain string UUID and an array-typed input is an array of UUIDs (`["<uuid1>", …]`); the single-element array form `["<uuid>"]` for a scalar ref returns `success: false` and binds nothing. Read it back to confirm it bound** (SKILL wiring steps 7–8a). Do **NOT** wire it with a `modify` value of `@component:<path>/<ScriptName>` — every script component is *type* `ScriptComponent`, so `<ScriptName>` is not a resolvable component-type there; VirtualScene returns `applied`/no-error and binds nothing, and the lens crashes at runtime with `Input <field> was not provided`. The `modify` block above is for SceneObject refs (`@sceneObject:`), asset/texture refs, and scalar tunables; array and script-component refs go through the `scene-graphql` REFERENCE path and are verified by read-back — never trust the `applied` count for a reference property.
 
 If the grep returned zero hits, drop the `"assets"` block from Phase A. If the manifest has multiple UI panels/controllers/anchors, add one create entry per authored semantic root in Phase A and one `components.ScriptComponent.<inputName>` line per wired ref/tunable in Phase B — all batched into the single Phase B modify call.
 
@@ -109,18 +109,14 @@ If the grep returned zero hits, drop the `"assets"` block from Phase A. If the m
 
 ---
 
-#### Saving the project — the exact call
+#### Saving the project — the pinned safe script
 
-Everything built through MCP lives only in the running editor until this runs, and the save lives on the **project**, not the model. One `ExecuteEditorCode` call, verbatim:
+Everything built through MCP lives only in the running editor until saved. Run `<skill-dir>/../editor-api/scripts/save-project-safe.ts` via `ExecuteEditorCode` by `path` (`timeoutMs ≥ 30000`), not a bare `model.project.save()` (it throws while an import settles). Branch on the result:
 
-```ts
-const model = pluginSystem.findInterface(Editor.Model.IModel);
-model.project.save();
-```
-
-`model.save()` does not exist. Confirm `Assets/Scene.scene` on disk before reporting `project_saved: true`.
-
-If the save throws `Cannot save project while an asset operation is in progress`, a pending import has not settled: the mutation still succeeded, so call `save()` again in a follow-up call rather than treating it as a failure.
+- `saved` → confirm `Assets/Scene.scene` on disk; report `project_saved: true`.
+- `busy` → re-run.
+- `untitled` → report `project_saved: false` with the reason. Never `saveTo` a path the user didn't pick.
+- `error` → put `reason` in `errors[]`.
 
 #### Reading `.virtual-scene.json`
 
@@ -132,6 +128,6 @@ If the save throws `Cannot save project while an asset operation is in progress`
 
 Trust it only between consecutive VirtualScene applies in a single-writer session: after any `ExecuteEditorCode`/`scene-graphql` mutation or runtime change, re-run the read instead of re-reading the file.
 
-#### `GetBoundingBox` degrades silently
+#### `GetBoundingBox` measures edit-time geometry only
 
-With `includeChildren: true` it returns a transform-AABB fallback — a suspiciously round ~100 cm cube — for prefab-instantiated roots that render correctly. Round transform-sized numbers, or the same cube on a known-good object, mean the reading is meaningless: retry without `includeChildren`, or fall back to `QueryRuntimeSceneTool`'s `bounds { min max }` plus a capture. Never do placement math on a fallback.
+Empty wrappers, UI panels and script-built roots return no bounds. `SKILL.md` → "Placement verification" owns what to measure with it and what to read from `QueryRuntimeSceneTool` instead.

@@ -1,6 +1,6 @@
 ---
 name: mesh-builder-scripting
-description: Runtime MeshBuilder API reference for Lens Studio — construct or mutate meshes from TypeScript (primitive helpers, lathe, extrude, tube, topology examples, dynamic vertex updates, skinned meshes, vertex colors). Use when writing a script that builds or animates geometry at runtime. For author-time static GLB generation (SPECS Text-to-3D / FAST3D / Blender voxel), use `/build-mesh` instead.
+description: MeshBuilder API for building or mutating meshes at runtime from TypeScript (primitives, lathe, extrude, tube, dynamic vertices, skinned, vertex colors). For static GLB generation (SPECS text-to-3D, Blender voxel) use `/build-mesh`.
 context: fork
 ---
 <!--
@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
 
 ## API Reference
 
-The core classes live in `Support/StudioLib.d.ts`. Grep for each symbol by name to find the current definition:
+The core classes live in `Support/StudioLib.d.ts`. Search it for each symbol by name to find the current definition:
 
 | Symbol | Purpose |
 |--------|---------|
@@ -20,7 +20,7 @@ The core classes live in `Support/StudioLib.d.ts`. Grep for each symbol by name 
 | `MeshTopology` | Topology enum (Triangles, TriangleStrip, TriangleFan, Points, Lines, LineStrip) |
 | `MeshIndexType` | Index type enum (None, UInt16) |
 
-Grep for `class MeshBuilder`, `enum MeshTopology`, and `enum MeshIndexType` in `StudioLib.d.ts` to get the current method signatures (`appendVerticesInterleaved`, `setVertexInterleaved`, `appendIndices`, `eraseVertices`, `eraseIndices`, `getMesh`, `updateMesh`, `setBones`, etc.). This is the same discipline as `lens-studio-field-notes` "Verify the API surface before writing" — apply it to any other unfamiliar LS API too.
+Search for `class MeshBuilder`, `enum MeshTopology`, and `enum MeshIndexType` in `StudioLib.d.ts` to get the current method signatures (`appendVerticesInterleaved`, `setVertexInterleaved`, `appendIndices`, `eraseVertices`, `eraseIndices`, `getMesh`, `updateMesh`, `setBones`, etc.). This is the same discipline as `lens-studio-field-notes` "Verify the API surface before writing" — apply it to any other unfamiliar LS API too.
 
 ## Resources
 
@@ -42,7 +42,7 @@ Contains `vertexBaseColorMaterial` (UUID: `70d03593-c7b4-410a-ae5c-75cb82ee32dc`
 
 ## Workflow
 
-1. Grep for `class MeshBuilder` in `Support/StudioLib.d.ts` and read the full class definition for exact method signatures.
+1. Search `Support/StudioLib.d.ts` for `class MeshBuilder` and read the full class definition for exact method signatures.
 2. **Pick the right generator before writing geometry.** Defaulting to `addBox`/`buildCylinder` for smooth shapes produces blocky output. Classify the target (full examples in `references/smooth-surfaces.md`):
 
    | Shape | Generator | Reference |

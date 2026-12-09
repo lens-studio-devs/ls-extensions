@@ -97,16 +97,12 @@ function summarize(o: any, depth = 0): any {
 return summarize(target);
 ```
 
-Compare the resulting tree against the package's source prefab (e.g., for SIK look at
-`Assets/SpectaclesInteractionKit.lspkg/Prefabs/SpectaclesInteractionKit.prefab`).
-The standard SIK layout looks like:
+Compare the resulting tree against the package's own prefab. The stock layout (what children it
+should have) comes from the installed package: its README/docs first, then the prefab itself,
+listed and read through `ensure-package-installed`'s **Package documentation handoff**
+(`source: true`). The child list is not restated here because it changes between package versions.
 
-- `[REQUIRED] Core/` → `Configuration`, `LeftHandInteractor`, `RightHandInteractor`,
-  `MouseInteractor`, `MobileInteractor`
-- `[OPTIONAL] Visuals/` → `HandVisuals/{LeftHandVisual, RightHandVisual}`,
-  `InteractorCursors`, `[LEGACY] InteractorLineVisual/InteractorLineVisual`
-
-If the user has added their own children or extra components beyond this, **stop and ask
+If the user has added their own children or extra components beyond the stock prefab, **stop and ask
 the user**. They may want to preserve those before the recreate. If the layout matches
 the package's stock prefab, proceed.
 

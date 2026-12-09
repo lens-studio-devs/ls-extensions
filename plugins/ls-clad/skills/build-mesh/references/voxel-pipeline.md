@@ -5,9 +5,14 @@ SPDX-License-Identifier: Apache-2.0
 
 # Voxel (Blender) backend — full pipeline & templates
 
-On-demand detail for `/build-mesh`'s **voxel** backend (local Blender). This is the only path that produces **rigged** GLBs (skinned skeleton in the asset), with a blocky voxel aesthetic. **Read this only when the voxel backend is selected** — an explicit `backend=voxel`, or the Backend menu picked it (rigged GLB required, or voxel look requested). FAST3D/SPECS builds never need it.
+On-demand detail for `/build-mesh`'s **voxel** backend (local Blender). This is the only path that produces **rigged** GLBs (skinned skeleton in the asset), with a blocky voxel aesthetic. **Read this only when the voxel backend is selected** — an explicit `backend=voxel`, or the Backend menu picked it (rigged GLB required, or voxel look requested). SPECS builds never need it.
 
-The SKILL.md body keeps the Backend menu, the Pose contract, the per-mesh output contract, and the Scale convention; everything voxel-specific is here.
+`SKILL.md` keeps the Backend menu, the shared per-mesh output contract, the Pose contract, normalization and post-processing; everything only a voxel run needs is here, including the scale and facing specifics below. Raw-Blender escape hatch (bmesh, modifiers, booleans, PBR materials): `references/voxel-raw-blender-api.md`.
+
+### Scale convention
+
+Voxel scripts are authored in **meters** in Blender; Lens Studio imports at 100×, so 0.2 m = 20 cm in `aabb_cm`. Size the model to its intended displayed size in meters, and pass `target_size_cm` to normalize at the asset boundary as for every backend.
+
 
 ---
 
@@ -27,8 +32,10 @@ Use the "Voxel Static Template" or "Voxel + Animation Template" below.
 
 ### Step 2: Run Blender
 
+Resolve `$BLENDER` with the detection in `SKILL.md`'s **Post-processing** step 3, item 2, in the same Bash call as the run (shell state does not persist); stop with `status: BLENDER_FAILED` if it is empty.
+
 ```bash
-"$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)" --background --python <PROJECT_ROOT>/tempAssetGen/gen_mesh_<Name>.py
+"$BLENDER" --background --python <PROJECT_ROOT>/tempAssetGen/gen_mesh_<Name>.py
 ```
 
 ### Step 3: Verify
@@ -36,16 +43,18 @@ Use the "Voxel Static Template" or "Voxel + Animation Template" below.
 - Bash exit code 0 → continue. Non-zero → return `status: BLENDER_FAILED` with the last 30 lines of stderr.
 - `Assets/GeneratedMeshes/<Name>.glb` exists and is non-empty.
 - Parse the unified AABB lines from stdout (`AABB (Lens Studio cm @ 100x import)` and `AABB center offset (cm)`).
-- **Pose & completeness:** `build(center=True)` puts Y at the floor (`grounded: true`, `aabb_min_cm.y == 0`); `upright: true`. Completeness is `verified` — for a **static** voxel mesh by construction (deterministic block-by-block assembly; the Step 4 render is skipped), for an **animated** voxel mesh by the Step 4 preview render. **Facing:** the template's `rot_180z` + export + import net to `+Z` (toward the viewer, same as FAST3D — NOT −Z), so bake the **known** correction to canonical `-Z` and stamp it — you author the voxel model, so the rotation is known and no detection render is needed:
+- **Pose & completeness:** `build(center=True)` puts Y at the floor (`grounded: true`, `aabb_min_cm.y == 0`); `upright: true`. Completeness is `verified` — for a **static** voxel mesh by construction (deterministic block-by-block assembly; the Step 4 render is skipped), for an **animated** voxel mesh by the Step 4 preview render. **Facing:** the template's `rot_180z` + export + import net to `+Z` (toward the viewer, same as SPECS — NOT −Z), so bake the **known** correction to canonical `-Z` and stamp it — you author the voxel model, so the rotation is known and no detection render is needed:
   ```bash
   node <skill-tools-dir>/normalize_glb.js Assets/GeneratedMeshes/<Name>.glb Assets/GeneratedMeshes/<Name>.glb --yaw=180 --mark-canonical
   ```
-  Report `forward_axis: -Z`. The caller then treats voxel and FAST3D output identically — both arrive stamped `-Z`.
+  Report `forward_axis: -Z`. The caller then treats voxel and SPECS output identically — both arrive stamped `-Z`. **Bake facing exactly once:** `rot_180z` lands the raw mesh at net `+Z`, and this `--yaw=180` carries it to `-Z`; add no second flip downstream.
 
 ### Step 4: Visual preview (animated meshes only)
 
+Resolve `$BLENDER` as in Step 2, in the same Bash call as this run.
+
 ```bash
-"$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)" --background --python <skill-tools-dir>/preview_glb.py -- Assets/GeneratedMeshes/<Name>.glb
+"$BLENDER" --background --python <skill-tools-dir>/preview_glb.py -- Assets/GeneratedMeshes/<Name>.glb
 ```
 
 This renders preview PNGs to `Assets/GeneratedMeshes/preview/`:

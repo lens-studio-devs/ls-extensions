@@ -21,12 +21,16 @@ SPDX-License-Identifier: Apache-2.0
 
 Full reference docs: [`references/docs/asr-module.mdx`](references/docs/asr-module.mdx)
 
-Full script examples (each file is a complete, runnable component):
+Package-shipped ASR examples (a small partial/final event controller, a voice-command
+toggle) belong to their packages: for `GuidedInstructions` or `EasyTeleprompter`, invoke
+[ensure-package-installed](../ensure-package-installed/SKILL.md) and read the installed docs
+instead of copying their scripts. The scripts below are engine-level recipes.
+
+Script examples:
 - [`references/examples/AsrExample.ts`](references/examples/AsrExample.ts) — minimal docs example
-- [`references/examples/ASRController-minimal.ts`](references/examples/ASRController-minimal.ts) — small standalone controller
-- [`references/examples/ASRQueryController.ts`](references/examples/ASRQueryController.ts) — voice query feeding an AI pipeline
-- [`references/examples/ChatASRController.ts`](references/examples/ChatASRController.ts) — ASR inside a chat application
-- [`references/examples/SummaryASRController.ts`](references/examples/SummaryASRController.ts) — capture-and-summarize pattern
+
+For ASR wired into UI or an AI pipeline, take the UI and AI parts from the installed
+packages (UIKit, RemoteServiceGateway) through their docs and examples.
 
 ---
 

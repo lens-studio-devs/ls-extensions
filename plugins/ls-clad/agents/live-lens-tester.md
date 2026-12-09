@@ -34,7 +34,7 @@ For no-Bash/no-tsc, no-HTTP/no-curl, and MCP failure handling rules, see the **H
 
 ## Reference
 
-For templates, import paths, assertion matchers, interactor patterns, and common pitfalls, read the **[LEAF Reference](../skills/specs-leaf-write-scenarios/references/leaf-reference.md)**. Always consult it before writing scenario files.
+Leaf's imports, templates, matchers, interactors, and pitfalls come from the installed Leaf package docs, not from this agent. Run **`ls-clad:specs-leaf-install-packages`**, read the installed Leaf README, and follow its links (cheat sheet first, re-read before writing scenario files). The authoring workflow is **[specs-leaf-write-scenarios](../skills/specs-leaf-write-scenarios/SKILL.md)**.
 
 ## Workflow
 

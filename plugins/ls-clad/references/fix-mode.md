@@ -13,6 +13,8 @@ Entered **only** when the Mode Dispatch step routes here (`HANDOFF_PAYLOAD` cont
 
 **EXCEPTION — a post-fix visual inspection IS mandatory when any applied fix has visual implications** (materials/opacity/blend mode, meshes, textures, placement/orientation/scale, animation, lighting, VFX — anything that changes what is rendered). The full structural re-verify still belongs to the caller, but you must never hand back a visual change you did not look at — see §4c.5. 'The caller re-verifies' is exactly how an opaque-material or occluding edit ships unnoticed.
 
+`<ls-clad>` is the ls-clad plugin root: two levels above the directory of any ls-clad skill you have loaded (the folder that holds its `SKILL.md`).
+
 ### 4a. Parse the handoff
 
 Read these fields from the fix-mode `HANDOFF_PAYLOAD`:
@@ -116,9 +118,9 @@ asset_manifest:
   icons:      [<name>.png, …]
   ui_modules: [<ExperienceName><PanelName>UI.ts, …]
   scripts:    [<ExperienceName>Main.ts, <ExperienceName><Module>.ts, …]
-backend_deviations: [{mesh: <Name>.glb, backend: fast3d, reason: <backend_reason>}, …]  # meshes re-generated off-SPECS this pass; [] when none
+backend_deviations: [{mesh: <Name>.glb, backend: voxel, reason: <backend_reason>}, …]  # meshes re-generated off-SPECS this pass; [] when none
 ui_packages:   # forwarded from the ui step; {} when the ui step did not run this pass
-  UIKit: {installed_version: <version | unknown>, contract: references/uikit-4.0.md, imports_verified: <true | false>}
+  UIKit: {installed_version: <version | unknown>, contract: installed UIKit docs, imports_verified: <true | false>}
   InteractionKit: {installed_version: <version | unknown>}
 spatial_layout: |
   <spatial layout, updated if positions changed>

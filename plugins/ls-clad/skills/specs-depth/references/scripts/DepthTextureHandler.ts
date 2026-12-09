@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { CameraModel } from "./CameraModel";
-import { IK } from "InteractionKit.lspkg/IK";
 
 @component
 export class DepthTextureHandler extends BaseScriptComponent {
   @input private readonly depthTextureMaterial!: Material;
 
   private depthModule: DepthModule = require("LensStudio:DepthModule");
+  private gestureModule: GestureModule = require("LensStudio:GestureModule");
   private session: DepthFrameSession;
 
   private depthTexture: Texture | undefined;
@@ -47,12 +47,19 @@ export class DepthTextureHandler extends BaseScriptComponent {
     });
     probe.reset(5.0);
 
-    IK.HandInputData.getHand("right").onPinchUp.add(this.toggleFreeze);
-    IK.HandInputData.getHand("left").onPinchUp.add(this.toggleFreeze);
+    // On Specs a pinch release with either hand toggles freeze (engine GestureModule; it fires
+    // on device only). In the editor Preview and on a phone a tap does (TouchEndEvent does not
+    // fire on Specs).
+    this.gestureModule
+      .getPinchUpEvent(GestureModule.HandType.Right)
+      .add(() => this.toggleFreeze());
+    this.gestureModule
+      .getPinchUpEvent(GestureModule.HandType.Left)
+      .add(() => this.toggleFreeze());
     this.createEvent("TouchEndEvent").bind(this.toggleFreeze);
   };
 
-  private readonly toggleFreeze = () => {
+  public readonly toggleFreeze = () => {
     this.isFrozen = !this.isFrozen;
 
     if (this.isFrozen) {

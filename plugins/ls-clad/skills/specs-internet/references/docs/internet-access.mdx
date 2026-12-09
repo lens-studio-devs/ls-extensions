@@ -13,7 +13,7 @@ Prior to Lens Studio 5.9, `performHttpRequest` and `fetch` were available via th
 
 The `InternetModule` enables developers to access the internet via http and https requests. There are two methods available to make these requests: `fetch` and `performHttpRequest`. For most cases we recommend using `fetch`.
 
-> Using insecure connections (http) requires enabling [Experimental APIs](https://developers.snap.com/spectacles/permission-privacy/experimental-apis). While these Lenses are suitable for testing purposes, they cannot be published. Lenses employing secure connections (https) are eligible for publication.
+> Using insecure connections (http) requires enabling [Experimental APIs](https://docs.lensstudio.com/publish/permissions-and-privacy/experimental-apis). While these Lenses are suitable for testing purposes, they cannot be published. Lenses employing secure connections (https) are eligible for publication.
 
 ## Fetch
 
@@ -231,7 +231,7 @@ export class GetHttpImage extends BaseScriptComponent {
   private remoteMediaModule: RemoteMediaModule = require('LensStudio:RemoteMediaModule');
 
   private imageUrl: string =
-    'https://developers.snap.com/img/spectacles/misc/spectacles-2024-hero.png';
+    '[YOUR IMAGE URL]';
 
   onAwake() {
     this.fetchImage();

@@ -1,6 +1,6 @@
 ---
 name: step-proxy
-description: Spawn to run the proxy step of a Specs build: write a primitive placeholder GLB to every planned mesh's FINAL path in seconds, so the skeleton scene is visible early and the real generation later overwrites the same path.
+description: "Spawn to run the proxy step of a Specs build: write a primitive placeholder GLB to every planned mesh's FINAL path in seconds, so the skeleton scene is visible early and the real generation later overwrites the same path."
 model: inherit
 tools:
   - Skill

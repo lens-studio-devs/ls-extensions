@@ -1,6 +1,6 @@
 ---
 name: step-bootstrap-ui
-description: Spawn to run the FIRST bootstrap half of a Specs build: create the UI surface roots, attach each UI module's ScriptComponent, and create the material assets they requireAsset. Runs concurrently with the scripts step; one VirtualScene apply.
+description: "Spawn to run the FIRST bootstrap half of a Specs build: create the UI surface roots, attach each UI module's ScriptComponent, and create the material assets they requireAsset. Runs concurrently with the scripts step; one VirtualScene apply."
 model: inherit
 tools:
   - Skill
@@ -30,14 +30,9 @@ Invoke the Skill `ls-clad:specs-bootstrap-scene` with that input payload, in **`
 
 **Out of scope — `bootstrap-scripts` owns these.** Do not attach the authored (non-UI) ScriptComponents, do not wire any `@input`, and do not run the placement verification. Your schema has no `placement` or `synckit_hygiene` field — do not report them.
 
-**Save your own apply as your last action before the payload.** One `ExecuteEditorCode` call, verbatim:
+`<ls-clad>` is the ls-clad plugin root: two levels above the directory of any ls-clad skill you have loaded (the folder that holds its `SKILL.md`).
 
-```ts
-const model = pluginSystem.findInterface(Editor.Model.IModel);
-model.project.save();
-```
-
-The save lives on the **project**, not the model — `model.save()` does not exist. `bootstrap-scripts` still owns the reported `project_saved`; this is not that — it is here so the scene is saved even when neither half otherwise would.
+**Save your own apply as your last action before the payload** via `<ls-clad>/skills/editor-api/scripts/save-project-safe.ts` by `path`, not a bare `model.project.save()`; re-run on `busy`. Emit no `project_saved` (`bootstrap-scripts` owns it); put an `untitled` or `error` result in `deviations[]`. This save persists the scene even if neither half otherwise would.
 
 **Budget: 1 VirtualScene apply.** `bootstrap-scripts` gets 2, keeping the total at the same 3.
 

@@ -11,13 +11,13 @@ Runtime physics API for `Assets/*.ts` / `Assets/*.js`. **Runtime classes are glo
 
 ```
 Scene asset
-  └── physicsRootSettings → WorldSettingsAsset     (null = uneditable default)
+  └── physicsRootWorldSettings → WorldSettingsAsset   (null until assigned — actions/set-root-world-settings.ts)
 
 WorldSettingsAsset
   ├── gravity (vec3)                               default (0, -980, 0) cm/s²
   ├── defaultMatter  → Matter                      fallback when collider has none
   ├── defaultFilter  → Filter                      fallback when collider has none
-  ├── simulationRate (int, 30–240, step 30)        default 60
+  ├── simulationRate (int, 30–240, step 30)        default 60 Hz at runtime; editor stores Hz/30 (1–8)
   ├── absoluteSpeedLimit / relativeSpeedLimit      tunneling clamps
   └── slowDownStep / slowDownTime                  slow-motion knobs
 
@@ -62,22 +62,22 @@ Physics.Matter.create()
 Physics.WorldSettingsAsset.create()
 Physics.createGlobalProbe()      // all worlds
 Physics.createRootProbe()        // root world only
-Physics.getRootWorldSettings()   // null until you assign a custom asset
+Physics.getRootWorldSettings()   // root world's assigned asset, or null if none was assigned
 ```
 
 Editor side (consumed via `ExecuteEditorCode`) uses `Editor.Components.Physics.BodyComponent` etc. — different types from runtime.
 
 ## WorldSettingsAsset
 
-> See `SKILL.md` § *World* for the setup rules (null-until-assigned, Ground Is Zero). Per-world overrides: `WorldComponent.worldSettings`. Per-collider overrides: `collider.worldSettings`.
+> See `SKILL.md` § *World* for the setup rules. Root world: `Scene.physicsRootWorldSettings`. Per-world overrides: `WorldComponent.worldSettings`. Per-collider overrides: `collider.worldSettings`.
 
-**Runtime fallback**: if you can't guarantee the root asset is wired, accept it as `@input worldSettings: Asset` instead of relying on `getRootWorldSettings()`.
+**Runtime access**: `Physics.getRootWorldSettings()` once the root slot is assigned; `worldComponent.worldSettings` for a custom world. If you can't guarantee either is wired, accept it as `@input worldSettings: Asset`.
 
 | Property | Default | Notes |
 |---|---|---|
 | `gravity: vec3` | `(0, -980, 0)` cm/s² | Set `(0, 980, 0)` for inverted gravity. |
 | `defaultMatter / defaultFilter` | none | Per-world fallbacks. |
-| `simulationRate: int` | `60` | 30–240, step 30. Raise to 120/240 for fast small bodies. |
+| `simulationRate: int` | `60` | Runtime: Hz, 30–240, step 30. Editor-side asset stores Hz/30 (1–8) — write `4` for 120 Hz. Raise to 120/240 for fast small bodies. |
 | `absoluteSpeedLimit: float` | `0` | cm/s clamp; 0 = disabled. |
 | `relativeSpeedLimit: float` | `0.5` | Per-frame distance as fraction of shape size. Default prevents tunneling. |
 | `slowDownStep / slowDownTime` | `1.0` | Discrete vs continuous slow-mo. Time-scale variant is smoother. |

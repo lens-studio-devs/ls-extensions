@@ -1,0 +1,914 @@
+{
+  "$schema": "./catalog.schema.json",
+  "packages": [
+    {
+      "name": "ARKitSpectator",
+      "use_when": "Use ARKit Spectator when people **without Specs** should watch a Lens live from an iPhone, in AR, read-only: demos, audiences, recording a third-person view. It streams poses and metadata, not video. Use SyncKit (Connected Lenses) for multi-Specs shared sessions where every participant interacts.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "AccessComponents",
+      "use_when": "Use these examples to see a working, wired pattern for script-to-script and script-to-component access, or as a starting point to copy. The package adds no runtime API: there is nothing to call from your own code except the example classes. The general rules for component lookup, `@input`, `requireType` and lifecycle are covered by the Lens Studio documentation and the engine's `StudioLib.d.ts`.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "Agnostic3DButton",
+      "use_when": "Use it for any button you press with a finger or an object: keypads, consoles, toggles, analog pressure controls, buttons on moving or scaled objects. For pinch-and-point UI panels, use UI Kit's buttons; for pinch-grabbing objects, SIK's Interactable.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "AiPreviewAgentInspect",
+      "use_when": "Use this package only to let editor-side agent tools (scene queries, captures) observe a Lens running in the Preview. It is not a runtime scene-query API for Lens logic, and it does nothing on device. Install `AiPreviewAgentInteract` as well when the tools also need to drive SIK hands.",
+      "companions": [],
+      "related_skills": [
+        "preview-inspection"
+      ],
+      "workflow_skill": "preview-inspection",
+      "examples_package": null
+    },
+    {
+      "name": "AiPreviewAgentInteract",
+      "use_when": "Use this package only to let editor-side agent tools drive SIK hands in the Preview of a SPECS project. Use `AiPreviewAgentInspect` alone for scene queries and captures (it also works for Snapchat lenses). Neither one is a runtime input API: both do nothing on device, so never build Lens logic on them or ship them in an experience.",
+      "companions": [
+        "AiPreviewAgentInspect",
+        "Icons",
+        "InteractionKit",
+        "Leaf",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [
+        "specs-preview-interaction"
+      ],
+      "workflow_skill": "specs-preview-interaction",
+      "examples_package": null
+    },
+    {
+      "name": "AnchorExamples",
+      "use_when": "Use this package for native persistent anchors and named widget areas. Use its controller alone for your own anchored target; use the full prefab for the app. Surface placement without persistence and location-locked sites are separate use cases.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [
+        "specs-spatial-anchors"
+      ],
+      "workflow_skill": "specs-spatial-anchors",
+      "examples_package": null
+    },
+    {
+      "name": "AnimationExamples",
+      "use_when": "Use this package to learn or reuse AnimationPlayer curve, clip, and event patterns for UIKit content. Use a dedicated interaction or layout package for non-animation UI behavior. `TweenExamples` is a source walkthrough; the eight focused example prefabs are the runnable demonstrations.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "AuthKit",
+      "use_when": "Use AuthKit when a Lens must sign the wearer in to a third-party OAuth2 / OIDC provider (Google, Spotify, GitHub, your own server …) and call that provider's API with a bearer token. Use Snap Cloud (Supabase) auth for Lens backends hosted on Snap Cloud, and `InternetModule` alone for public endpoints that need no user authorization.",
+      "companions": [
+        "InteractionKit",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": "AuthKitExamples"
+    },
+    {
+      "name": "AuthKitExamples",
+      "use_when": "Use AuthKitExamples as a starting point when a Lens needs a sign-in panel for a third-party OAuth2 service — Spotify as shipped, or any provider through `UIController`. The OAuth2 logic itself lives in AuthKit (read its README for the `OAuth2` API); this package only adds UI wiring and Spotify Web API calls. For Lens backends on Snap Cloud use Snap Cloud (Supabase) auth instead.",
+      "companions": [
+        "AuthKit",
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "AutoFloorFinder",
+      "use_when": "Use for automatic floor height and Y-pinned content. Use SurfacePlacement when the wearer should deliberately select and confirm a placement. This package does not choose X/Z, check occupancy or estimate arbitrary tabletop/wall anchors.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-world-query"
+      ],
+      "workflow_skill": "specs-world-query",
+      "examples_package": null
+    },
+    {
+      "name": "BezierLine",
+      "use_when": "Use this package for a thick curved connector between scene objects, or for sampling a cubic curve to place markers. The card/anchor/board classes are an optional interactive example, not a persistence or shared-board system. Use the core alone when you already own endpoint objects and interaction.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "BodyMesh",
+      "use_when": "Use BodyMesh for camera-observed human pose and body mesh effects. Its asset index is zero and its native tracker has 22 configured attachment labels. Hand interaction belongs to the companion interaction package; this body configuration has `TrackHand: false`.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "CommerceKit",
+      "use_when": "Use CommerceKit for the native commerce flow. For a local experience with no payment, implement its own state instead of creating a commerce client. Preview simulation confirms UI behavior only: real names and prices, failed payments and subscriptions can only be tested on device.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "CompositeCameraTexture",
+      "use_when": "Use this example to connect a device camera to an authored crop/composite texture pipeline. Use CropCameraTexture for its separate crop example. Dual cameras, recording and adaptive resolution in the guide are native API recipes, not services implemented by this package.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-camera"
+      ],
+      "workflow_skill": "specs-camera",
+      "examples_package": null
+    },
+    {
+      "name": "CropCameraTexture",
+      "use_when": "Use this package for a rectangular region of a camera feed. Use CompositeCameraTexture for its authored render-texture composition example. Zoom/pan/aspect recipes in the guide are consumer patterns, not additional components or automatic crop policies.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-camera"
+      ],
+      "workflow_skill": "specs-camera",
+      "examples_package": null
+    },
+    {
+      "name": "CustomLocations",
+      "use_when": "Use these helpers when content belongs to a published Custom Location scan/group and should activate near it. This package does not scan or publish locations and does not provide GPS navigation. Native group/Located At components own tracking; package listeners own content responses.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [
+        "specs-custom-locations"
+      ],
+      "workflow_skill": "specs-custom-locations",
+      "examples_package": null
+    },
+    {
+      "name": "DecartAI",
+      "use_when": "Use this package for Decart camera restyling and its prompt/display controls. For unrelated AI services, select the relevant remote-service package instead. `target=auto` chooses editor bridge/HTTP in Preview and native WebRTC on device.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "EasyTeleprompter",
+      "use_when": "Use this package to present local slide objects and route several input modalities to the same navigation component. Add Google Slides only when remote API credentials, image loading, and the unfinished synchronization behavior fit your application. Any relay or web backend you run for it must be hosted on Snap-approved infrastructure; contact the security team if unsure.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "FaceMesh",
+      "use_when": "Use the native prefab for its authored face geometry and HeadBinding; use MatchTransformTS for a separately assigned tracking target. Face detection and landmark acquisition come from native tracking, not the follower script. Use BodyMesh for its separate native body-tracking example.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": "FaceMeshExamples"
+    },
+    {
+      "name": "FaceMeshExamples",
+      "use_when": "Use this package for face-tracked effects on the people the wearer looks at: character heads, masks, expression-driven props. For a plain Face Mesh overlay, use the FaceMesh package; for full-body effects, use BodyMesh.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "FriendFinder",
+      "use_when": "Use this package for the combined friend-finding/iPhone companion experience. Use the pure GeoMath and FriendPositionEstimator modules independently when only location math is needed. Preview uses simulation/synthetic media and cannot validate the native WebRTC libraries.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "Solvers",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "FunctionCallHelper",
+      "use_when": "Use Function Call Helper when the buttons are a flat list of \"call this method\" actions, typically for debugging or testing. For a designed UI (custom layout, icons, toggles, sliders, per-button styling) build with UIKit directly. For a single button, wire UIKit `Button.onTriggerUp` yourself.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "GuidedInstructions",
+      "use_when": "Use this example for voice-triggered image understanding with depth-projected labels and optional step guidance. A manual GuidancePanel is usable without an AI request; the full orchestrator still initializes native ASR, camera and depth components. Replace the scenario knowledge/assets when adapting it.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "RemoteServiceGateway",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "HandAttacher",
+      "use_when": "Use Hand Attacher to make content ride on a hand joint: fingertip cursors, rings, wrist displays, hand-held tools. It only moves a transform. It does not detect gestures (use SIK's hand events), make anything interactable (SIK `Interactable`), or place UI on the palm with a hand-menu layout (SIK / UIKit).",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "HandHints3D",
+      "use_when": "Use HandHints3D to *show* a gesture: onboarding, tutorials, \"do this next\" hints, or a reminder while an interaction is waiting for input. It does not read the user's real hands and fires no interaction events. For real hand input use InteractionKit and drive the hint from your own state, for example hide the hint once the user has performed the gesture.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-interaction-recipes"
+      ],
+      "workflow_skill": "specs-interaction-recipes",
+      "examples_package": null
+    },
+    {
+      "name": "Icons",
+      "use_when": "Use Icons when a Specs UI needs a glyph from the SPECS Iconography set (arrows, system, media, input, devices, and so on) as a `Texture`, most often as `leadingIcon`/`trailingIcon` of a UIKit `ElementContent`. The set is fixed: if no icon in the [catalog](Docs/catalog.md) fits, use a text glyph or another source of textures; do not guess a file name.",
+      "companions": [],
+      "related_skills": [
+        "icon-selector"
+      ],
+      "workflow_skill": "icon-selector",
+      "examples_package": null
+    },
+    {
+      "name": "Instantiation",
+      "use_when": "Use Instantiation for static, start-time layouts of many copies of one prefab. It doesn't pool objects or re-layout at runtime, and only the circle perimeter layout animates (one-by-one pop-in). For those, write your own spawner.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "InteractableHelper",
+      "use_when": "Use Interactable Helper for simple, designer-configured reactions to hover and pinch on a single object. For real controls (buttons, toggles, sliders, panels) use UIKit. For grabbing and moving objects use SIK `InteractableManipulation`.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-interaction-recipes"
+      ],
+      "workflow_skill": "specs-interaction-recipes",
+      "examples_package": null
+    },
+    {
+      "name": "InteractionKit",
+      "use_when": "Use InteractionKit for interactors, targeting, gestures, manipulation, interaction events, head-following and billboarding, and the scene infrastructure that makes spatial controls interactive. Use UIKit for themed visual controls, panels, layout, scrolling, text entry, and dialogs.",
+      "companions": [],
+      "related_skills": [
+        "specs-interaction-recipes"
+      ],
+      "workflow_skill": "specs-interaction-recipes",
+      "examples_package": "InteractionKitExamples"
+    },
+    {
+      "name": "InteractionKitExamples",
+      "use_when": "Use this package to learn from, or drop in, working InteractionKit + UIKit compositions: the Interaction Showcase (direct, indirect, poke and pinch interaction with UIKit panels authored in the hierarchy), tabbed menus, grids, carousels, a modal, a card deck, a chat list, manipulation feedback and pinch / hand-distance driven transforms. It is not a component library. For production UI use UIKit directly, and for interaction infrastructure use InteractionKit directly.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-interaction-recipes"
+      ],
+      "workflow_skill": "specs-interaction-recipes",
+      "examples_package": null
+    },
+    {
+      "name": "Leaf",
+      "use_when": "Use Leaf for automated, repeatable Lens tests: scripted scenarios that drive simulated interactors (scripted, simulated hand, or inverse-kinematics body), assert on Lens state, and report PASSED/FAILED to the LEAF editor plugin or a local runner. Do not use it for product features, and do not ship a Lens that depends on a scenario index. The LEAF plugin attaches the messaging bridge; a scenario index and the scenarios themselves are authored in the Lens project.",
+      "companions": [
+        "Bitmoji 3D",
+        "InteractionKit"
+      ],
+      "related_skills": [
+        "specs-leaf-write-scenarios"
+      ],
+      "workflow_skill": "specs-leaf-write-scenarios",
+      "examples_package": null
+    },
+    {
+      "name": "MarkerTrackingHelper",
+      "use_when": "Use Marker Tracking Helper when content must appear on a known printed or displayed image. For content placed on real-world surfaces without a marker, use surface placement / world query. For a fixed location that is known in advance, use Custom Locations.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "Midi",
+      "use_when": "Use the parser for a raw MIDI stream, BleMidiTransport for BLE-MIDI GATT payloads, MockMidiTransport for a hardware-free Preview, and `Testing/LeafMidiInteractor` to play exact notes, chords, pedal and clock into a lens from a LEAF scenario, with seeded jitter, drift, reorder and drop faults. Add a lens-side Bluetooth adapter for a real instrument; this package does not discover or connect to it.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Leaf",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "MocopiReceiver",
+      "use_when": "Use for a mocopi relay that emits `skeleton_definition` before `frame_data` and for an avatar with compatible bone naming. SurfacePlacement positions the avatar root; frame updates use bone-local transforms. This package does not make a missing relay or hardware stream work offline.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SurfacePlacement",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "Motion",
+      "use_when": "Use Motion to animate transforms, opacity, shader floats, or any custom property over time: tweens, timelines, staggers, loops, and recycle-safe reverts. It is the engine UIKit components animate with. It has no springs, no physics, and no UI components; component state transitions come from UIKit.",
+      "companions": [],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "NDKCapture",
+      "use_when": "Use NDK Capture when you need the camera and the AR layer **as separate tracks** from Specs, to compose later. For a single finished clip of what the wearer saw, use the Specs capture (or this package's `SpecsCapture` composite MP4). For a 3D re-render of the scene from any camera, use Web Capture.",
+      "companions": [],
+      "related_skills": [
+        "specs-ndk"
+      ],
+      "workflow_skill": "specs-ndk",
+      "examples_package": null
+    },
+    {
+      "name": "NavigationKit",
+      "use_when": "Use NavigationKit when a Lens must guide the wearer to one or more places — GPS coordinates, Custom Location scans, Custom Location groups or plain scene objects — and show a direction arrow with a distance readout. Use SIK/UIKit directly for the surrounding UI; use the Navigation Kit Template for map tiles, place carousels and full wayfinding flows (those are not part of this package).",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [
+        "specs-location"
+      ],
+      "workflow_skill": "specs-location",
+      "examples_package": null
+    },
+    {
+      "name": "Raymarching",
+      "use_when": "Use this package for organic, merging, liquid-looking shapes — goo, blobs, plasma, lava, assistant orbs — that react to hands or scripts. For ordinary materials, use Shader Library; for particle effects, use a VFX graph.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "ReachyReceiver",
+      "use_when": "Use when a Reachy Mini daemon is reachable through an explicitly configured external bridge and the AR robot/target locations are authored. This package supplies UI and control messages, not a local simulated robot or bridge deployment. UI inspection while disconnected is not physical motion proof.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "RemoteAssistance",
+      "use_when": "Use for remote guidance with a browser helper, Snap Cloud mailbox and compatible Specs hardware. Preview can demonstrate local annotations; it cannot prove native media, authentication, ICE, microphone, speaker or end-to-end alignment.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "RemoteServiceGateway",
+      "use_when": "Use this package for the services routed through Remote Service Gateway. Use InternetModule for ordinary HTTP and the WebSocket API for direct WebSocket services. The gateway tokens and request types are specific to this package.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-ai-remote-service"
+      ],
+      "workflow_skill": "specs-ai-remote-service",
+      "examples_package": null
+    },
+    {
+      "name": "RuntimeGizmos",
+      "use_when": "Use Runtime Gizmos for debug overlays and simple line art that tracks objects: connections, boundaries, paths, radii, decorative spirals. It is not a general mesh or line-drawing toolkit. For thick, styled or animated lines use a mesh / line package, and for interaction rays use SIK's own visuals.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "ShaderLibrary",
+      "use_when": "Use for the seven included render effects and their material presets. Select another package or write application scripts when you need a material manager, transition controller or runtime pooling: this library does not provide those.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "SnapCloudConnected",
+      "use_when": "Use this package when two to four Specs players need to see the same objects move, each around their own placed origin, through your own Snap Cloud project. To stream a Lens to iPhone viewers, use ARKit Spectator. For colocated sessions over Connected Lenses, use Sync Kit.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SupabaseClient",
+        "SurfacePlacement",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-snap-cloud"
+      ],
+      "workflow_skill": "specs-snap-cloud",
+      "examples_package": null
+    },
+    {
+      "name": "SnapCloudExamples",
+      "use_when": "Use these wired examples to learn particular cloud operations. For a reusable client use SupabaseClient; for multiplayer ownership/state use SyncKit. This package supplies no backend deployment automation or general SDK wrapper.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-snap-cloud"
+      ],
+      "workflow_skill": "specs-snap-cloud",
+      "examples_package": null
+    },
+    {
+      "name": "SnapCloudSocialMedia",
+      "use_when": "Use this package when a Lens should **publish a recording or photo to people's own social accounts** through official APIs, with the server holding tokens and encoding the MP4. Use SnapCloudExamples (Example5-Media) to learn plain capture-and-upload to Snap Cloud Storage. Use SupabaseClient directly for other cloud data.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-snap-cloud"
+      ],
+      "workflow_skill": "specs-snap-cloud",
+      "examples_package": null
+    },
+    {
+      "name": "SnapDecorators",
+      "use_when": "Use SnapDecorators when a TypeScript component should declare its lifecycle handlers, component dependencies and cached getters instead of wiring them by hand in `onAwake`. It adds no scene content, UI or interaction: hand interaction is InteractionKit, spatial UI is UIKit. Plain `createEvent(...).bind(...)` remains the right tool for events you create conditionally or at runtime.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "Solvers",
+      "use_when": "Use Solvers for script-driven follow, face, match and proximity behavior on any SceneObject. Use the engine `LookAtComponent` for a full 3-axis look-at (the prefab's `[LookAt]` group shows it). Use SIK for grabbing and manipulation, and UIKit `Frame` follow for panels that are already UIKit Frames.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "SpatialImage",
+      "use_when": "Use SpatialImage to show photos (bundled textures, or textures you load at runtime) as spatial images. It needs an internet connection and a Snap token on device. It does not capture photos itself: pair it with your own camera or gallery flow and call `SpatialImageFrame.setImage(texture)`.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "RemoteServiceGateway",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-spatial-image"
+      ],
+      "workflow_skill": "specs-spatial-image",
+      "examples_package": null
+    },
+    {
+      "name": "SupabaseClient",
+      "use_when": "Use this reusable library for Snap Cloud auth, table/RPC queries, storage, functions and realtime. Use SnapCloudExamples for scene wiring/demo controllers; SyncKit supplies shared object state/ownership rather than this backend SDK.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-snap-cloud"
+      ],
+      "workflow_skill": "specs-snap-cloud",
+      "examples_package": "SnapCloudExamples"
+    },
+    {
+      "name": "SurfacePlacement",
+      "use_when": "Use Surface Placement to let the user choose where content goes: a spot on the floor (Ground), a wall (Wall), or a table under their palm (Tabletop). It returns one world pose and stops; it does not anchor or persist content across sessions, keep content attached to a moving surface, or expose raw hit tests. `SurfaceMove` lets the user slide placed content across the plane it was placed on.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-world-query"
+      ],
+      "workflow_skill": "specs-world-query",
+      "examples_package": null
+    },
+    {
+      "name": "SyncKit",
+      "use_when": "Use SyncKit for state and events shared between several Spectacles in one session: shared storage properties, ownership, networked events, per-device or host-seeded prefab spawning, transform and material sync, and a shared colocated coordinate space. A lens with only one user needs none of it. Use UIKit for the visuals of a shared screen and InteractionKit for hands and targeting.",
+      "companions": [
+        "InteractionKit",
+        "UIKit"
+      ],
+      "related_skills": [
+        "specs-sync-kit"
+      ],
+      "workflow_skill": "specs-sync-kit",
+      "examples_package": null
+    },
+    {
+      "name": "UIKit",
+      "use_when": "Use UIKit for visual controls, panels, text entry, layout, scrolling, dialogs, and themed spatial UI. Use IK directly for interaction infrastructure, interactors, manipulation, and non-visual interaction behavior.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion"
+      ],
+      "related_skills": [
+        "specs-build-ui"
+      ],
+      "workflow_skill": "specs-build-ui",
+      "examples_package": "InteractionKitExamples"
+    },
+    {
+      "name": "Utilities",
+      "use_when": "Use Utilities for small, stateless helpers you would otherwise copy between scripts: null checks and required-input validation, hierarchy walks and component lookups, lerp/angle/quaternion/Haversine math, frame tweens, flat circle and line-strip meshes, ScreenTransform sizes, and locale-tolerant number parsing. It adds no interaction or UI: hand interaction is InteractionKit, spatial UI is UIKit, and richer animation is the Motion package or SIK's `animate`.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "UIKit"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "VideoCallS2M",
+      "use_when": "Use S2M for Specs-to-phone media plus friend-location guidance. Specs-to-Specs calling belongs to the separate S2S package. The Mobile Kit phone link is required; optional cloud history can be disabled, but current call signaling still needs configured cloud services.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "VideoCallS2S",
+      "use_when": "Use S2S for a Specs-to-Specs call. Use the separate S2M package for a phone companion or friend GPS/UWB. Their mailbox signatures and native role protocols differ; do not substitute S2M native binaries/helpers by matching class names.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "VideoPlayer",
+      "use_when": "Use VideoPlayer to play a video from a URL or a file on the device inside a Lens, with your own controls or the included panel. For a short clip shipped with the Lens, a `VideoTexture` on its own is simpler (set `source` to `bundled` to keep this API). Live camera or WebRTC video is out of scope.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "VolumetricLine",
+      "use_when": "Use this package for tube geometry following authored SceneObject control points. It does not solve self-intersection, guarantee a device performance budget, or provide tracked drawing input. RandomPositionAnimator is an optional local-position demo helper.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "WebCapture",
+      "use_when": "Use Web Capture to **document, review or share** what a Lens does: demo videos, bug repros, design reviews, third-person views of a session, motion you want to restyle. It records layers (object poses and parameters, the camera as H.265 video, the head pose), so the portal re-composites them: the result is a re-render over the real camera video, not a screen recording. Use the Specs capture (and the Capture Studio editor) for what the wearer actually saw; use ARKit Spectator to let iPhones watch a Lens live in AR; use SyncKit for multi-Specs sessions.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "NDKCapture",
+        "SnapDecorators",
+        "SupabaseClient",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [],
+      "workflow_skill": null,
+      "examples_package": null
+    },
+    {
+      "name": "WebSocketExamples",
+      "use_when": "Use for WebSocket connectivity demonstrations and three-angle sensor visualization. It provides client components and reference server source, not server discovery, authentication, automatic reconnection, calibrated sensor axes or a built-in device simulator.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-websocket"
+      ],
+      "workflow_skill": "specs-websocket",
+      "examples_package": null
+    },
+    {
+      "name": "WorldQueryHit",
+      "use_when": "Use this example for hand/controller-ray surface placement and semantic labels; its content is world-anchored (cursor and copies sit on real surfaces), so don't re-anchor it to the head. Use HitTestClassification when only classification events are needed. Category filtering affects labels, not placement permission.",
+      "companions": [
+        "Icons",
+        "InteractionKit",
+        "Motion",
+        "SnapDecorators",
+        "UIKit",
+        "Utilities"
+      ],
+      "related_skills": [
+        "specs-world-query"
+      ],
+      "workflow_skill": "specs-world-query",
+      "examples_package": null
+    }
+  ]
+}

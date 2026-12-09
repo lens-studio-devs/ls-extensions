@@ -13,7 +13,7 @@ Use `scene-graphql.createSceneObjectFromPreset` with `presetName: 'Com.Snap.Scen
 
 ## Camera Component
 
-Camera property names in the Editor API differ from the runtime Lens API (e.g. there is no `clearColorOption`). Grep `class Camera extends` in `editor.d.ts` for the canonical surface.
+Camera property names in the Editor API differ from the runtime Lens API (e.g. there is no `clearColorOption`). Search `editor.d.ts` for `class Camera extends` to get the canonical surface.
 
 ## RenderMeshVisual — Material Slot Operations
 
@@ -32,7 +32,7 @@ else if (Editor.isNull(rmv.getMaterialAt(0))) rmv.setMaterialAt(0, defaultMat);
 
 ## Render Layers
 
-Cameras inherit from `RenderLayerOwner` (`renderLayer: Editor.Model.LayerSet`). Grep `class RenderLayerOwner` in `editor.d.ts`.
+Cameras inherit from `RenderLayerOwner` (`renderLayer: Editor.Model.LayerSet`). Search `editor.d.ts` for `class RenderLayerOwner`.
 
 ## World Bounding Box
 

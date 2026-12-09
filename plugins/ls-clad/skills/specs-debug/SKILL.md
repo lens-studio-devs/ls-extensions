@@ -1,6 +1,6 @@
 ---
 name: specs-debug
-description: "Specs layer on `ls-clad:lens-debug`. Load alongside it for Specs-only bugs: IK (SIK), RSG, SyncKit, SnapML, VIO/SLAM tracking, on-device perf tooling, Specs perf rules, world-space UI render order / z-fighting, feature compatibility."
+description: "Specs layer on `ls-clad:lens-debug`. Load alongside it for Specs-only bugs: IK (InteractionKit), RSG, SyncKit, SnapML, VIO/SLAM tracking, on-device perf tooling, Specs perf rules, world-space UI render order / z-fighting, feature compatibility."
 argument-hint: [subsystem and symptom]
 user-invocable: false
 ---
@@ -17,63 +17,47 @@ Debugging issue: **$ARGUMENTS**
 
 ## InteractionKit (IK)
 
-```typescript
-import {Interactable} from 'InteractionKit.lspkg/Components/Interaction/Interactable/Interactable'
-import {HandInputData} from 'InteractionKit.lspkg/Providers/HandInputData/HandInputData'
-import WorldCameraFinderProvider from 'InteractionKit.lspkg/Providers/CameraProvider/WorldCameraFinderProvider'
+Symptoms: nothing hovers or triggers, a handler never fires, hands never track, the interaction
+camera is missing. The package owns the diagnosis: run `/ensure-package-installed InteractionKit`
+and follow its **Package documentation handoff**, reading the linked troubleshooting and lifecycle
+guidance before adding any workaround. Do not paste probe code from memory; take the member names from the
+installed docs.
 
-// Is hand tracking active?
-const hand = HandInputData.getInstance().getHand('right')
-console.log('Right hand tracked: ' + hand.isTracked())
-
-// Is the Interactable triggering? Get the component from the same SceneObject.
-const interactable = this.sceneObject.getComponent(Interactable.getTypeName()) as Interactable
-interactable.onTriggerStart.add(() => {
-  console.log('Interactable triggered')
-})
-
-// Is WorldCameraFinderProvider returning a camera?
-const cam = WorldCameraFinderProvider.getInstance().getComponent()
-console.log('Camera found: ' + !isNull(cam))
-```
-
-If `isTracked()` is always false, the Lens is running on a device without hand tracking (phone preview, or Specs with the hand provider disabled) — guard the rest of the script with that check rather than asserting tracking. If `onTriggerStart` never fires, confirm the `Interactable` is on the same scene object as the collider mesh (not on a parent or sibling).
+Durable method (package-independent): log each stage separately — is hand tracking active, is the
+interactable registered with a collider on the same object, does the trigger fire, is a camera
+found — so the failing stage is evident from one run. If hand tracking never reports, the Lens is
+on a device without it (phone preview, or Specs with the provider disabled): guard on that rather
+than asserting tracking. A compile-clean Lens can still be inert, so exercise hover, trigger and
+release in Preview with the Specs override.
 
 ## UI rendering — z-fighting, render order, depth (world-space UIKit)
 
-Symptoms: content bleeds through a panel, panels flicker, or elements paint in the wrong overlap order. Apply the UIKit 4.0 rendering rules in `/specs-build-ui` (`references/uikit-4.0.md`): a Canvas on every screen root plus one absolute `+Z` (~0.05–0.1 cm) on the node that begins each stacked coplanar layer (never staggered per nesting level), children created with `createChildSceneObjectWithParentLayer` so they inherit the render layer, and a `+Z` float for anything that must overlap other content (popups, dropdown drawers). Depth wins over draw order.
+Symptoms: content bleeds through a panel, panels flicker, or elements paint in the wrong overlap order. Apply the rendering rules in `/specs-build-ui` (detail in the installed UIKit layout topic): a Canvas on every screen root plus one absolute `+Z` (~0.05–0.1 cm) on the node that begins each stacked coplanar layer (never staggered per nesting level), children created with `createChildSceneObjectWithParentLayer` so they inherit the render layer, and a `+Z` float for anything that must overlap other content (popups, dropdown drawers). Depth wins over draw order.
 
 ## Remote Service Gateway (Gemini / OpenAI / websocket)
 
-```typescript
-// WebSocket lifecycle — log every state transition
-this.GeminiLive.onOpen.add(() => console.log('Gemini: connected'))
-this.GeminiLive.onError.add((e) => console.error('Gemini: ' + JSON.stringify(e)))
-this.GeminiLive.onClose.add((e) => console.log('Gemini: closed — ' + e.reason))
+Route to `/specs-ai-remote-service`, which calls `/ensure-package-installed RemoteServiceGateway`
+and owns the module, event, and example references of the installed version; read its
+troubleshooting topic before adding workarounds.
 
-// Audio output started?
-this.dynamicAudioOutput.onAudioStarted?.add(() => console.log('Audio output started'))
-```
-
-If `onOpen` never fires, the connection failed before the handshake — almost always RSG configuration (project settings → Remote Service Gateway). If `onError` fires with a 401/403, the gateway credential is missing or expired. A bare `Network request failed` from any RSG call also points at the same root cause: gateway not configured in project settings.
+Durable method: log every connection state transition (open, error, close) and whether audio output
+started, so the failing stage is visible. A connection that never opens, a 401/403, or a bare
+`Network request failed` all point first at credentials and sign-in: the gateway tokens on the
+scene's credentials component and the My Lenses sign-in in Preview (installed RSG troubleshooting
+topic), not at your script. Offline Preview cannot prove live service success.
 
 ## Sync Kit (multiplayer)
 
-```typescript
-// Ownership — am I the authoritative writer for this entity?
-console.log('doIOwnStore: ' + this.syncEntity.networkRoot.doIOwnStore())
+Route to `/specs-sync-kit` (its §10 Preview decoder and recipes) and the installed SyncKit docs
+(`/ensure-package-installed SyncKit`: README, then session, storage, lifecycle and troubleshooting
+topics). They own the ownership, session-state and remote-change members; do not write probes from
+memory.
 
-// Session state — how many users connected?
-const session = SessionController.getInstance()
-console.log('Session users: ' + session.getUsers().length)
-
-// Remote change — is the subscription firing on remote edits?
-this.myProp.onRemoteChange.add((val) => {
-  console.log('Remote change: ' + JSON.stringify(val))
-})
-```
-
-If `doIOwnStore()` returns false on the client doing the writes, the property is being written by the non-owner and will be discarded silently. If `onRemoteChange` never fires, the property is being mutated locally without going through the `SyncEntity` API.
+Durable method: first establish who owns the state and whether the session is ready, then whether
+remote-change notifications fire. A property written by a non-owner is discarded silently; a
+remote-change subscription that never fires usually means the value is being mutated locally
+without going through the synced API. If anchors are unstable but the environment is fine, the
+bug is in code (ownership, query timing).
 
 ## SnapML
 
@@ -102,8 +86,8 @@ If the user reports unstable anchors but the environment is fine, the bug *is* i
 ## Performance tooling
 
 - **Lens Performance Overlay** (on Specs; all three tools share the same Lens Power scale: 0–100, smooth ≤100, throttling above) — Specs App → Developer Settings → enable overlay. Shows CPU, GPU, FPS, battery, Lens Power live. Consumes some power itself, so its readings are slightly conservative.
-- **Spectacles Monitor** (in Lens Studio) — `Window → Utilities → Spectacles Monitor`. Same metrics with more precision; **turn the overlay off** when reading from Monitor to avoid double-counting.
-- **Perfetto trace** for CPU hot paths — capture from Spectacles Monitor, then analyze with `ls-clad:perfetto-trace-analysis`.
+- **SPECS Monitor** panel in Lens Studio. Same metrics with more precision; **turn the overlay off** when reading from Monitor to avoid double-counting.
+- **Perfetto trace** for CPU hot paths — capture from SPECS Monitor, then analyze with `ls-clad:perfetto-trace-analysis`.
 
 ### Specs-specific perf rules (over and above `references/performance.md`)
 
@@ -116,15 +100,16 @@ These contradict or extend general Lens Studio optimization advice — verify af
 - Disable invisible meshes (they still render) — destroy if unused.
 - `UpdateEvent` should do as little as possible; precompute, cache, offload to GPU.
 
-General scripting perf patterns (allocations, handler timing, object pooling) live in `ls-clad:lens-api` → `references/performance.md`.
+General scripting perf patterns (allocations, handler timing, object pooling) live in `ls-clad:lens-api` → `references/performance.md`; the full script rule set (`PF6` float boxing and other Specs-specific costs included) is `references/js-performance-rules.md`.
 
 ## Feature compatibility across Specs models
 
-Some APIs (custom locations, certain camera modes, specific ML capabilities) are gated by Specs model and firmware. If a feature silently no-ops on hardware but works in preview, check the official compatibility list at <https://developers.snap.com/spectacles/about-spectacles-features/compatibility-list> before treating it as a code bug.
+Some APIs (custom locations, certain camera modes, specific ML capabilities) are gated by Specs model and firmware. If a feature silently no-ops on hardware but works in preview, check the feature's page on <https://docs.lensstudio.com> and its entry in the API reference at <https://docs.lensstudio.com/api> — each lists the platforms it supports — before treating it as a code bug.
 
 ## See also
 
 - `ls-clad:lens-api` → `references/performance.md` — general scripting perf patterns
-- `ls-clad:perfetto-trace-analysis` — interpreting CPU traces captured from Spectacles Monitor
+- `ls-clad:lens-api` → `references/js-performance-rules.md` — script perf rules and pre-merge checklist
+- `ls-clad:perfetto-trace-analysis` — interpreting CPU traces captured from SPECS Monitor
 - `ls-clad:specs-sync-kit` — multiplayer ownership and SyncEntity deep-dives
 - `/specs-build-ui` — selects the installed UI package and loads its version-aligned rendering guidance

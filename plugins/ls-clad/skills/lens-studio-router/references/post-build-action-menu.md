@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 
 After a successful Specs build the router surfaces the builder's report, runs the first-pass verify per `lens-studio-field-notes` → See-and-fix loop, prints the plain-text suggestion line, and ends the turn. The user's reply is **plain conversation** — dispatch it by intent using this reference. Ask/spawn/skill-invoke semantics: router SKILL.md **Cross-runtime behavior** / `lens-studio-field-notes` Cross-runtime orchestration.
 
-**Degradation split (applies to every action):** a runtime that *can't spawn* markdown subagents is NOT a missing install — load the agent's file (`ls-clad/agents/<name>.md`) and run it inline. Only when the skill/agent source file is genuinely absent is the install partial: tell the user (`/plugin install ls-clad@lens-studio`) and degrade **that action only** — the others still work.
+**Degradation split (applies to every action):** a runtime that *can't spawn* markdown subagents is NOT a missing install — load the agent's file (`ls-clad/agents/<name>.md`) and run it inline. Only when the skill/agent source file is genuinely absent is the install partial: tell the user (`/plugin install ls-clad@ls-extensions`) and degrade **that action only** — the others still work.
 
 | Intent | Invokes | When missing |
 |---|---|---|

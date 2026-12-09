@@ -3,14 +3,13 @@ Copyright 2026 Specs Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Math Recipes — Runtime Gizmos and Geometry Reference
+# Math Recipes — Geometry Reference
 
-Sourced from `Essentials/Assets/RuntimeGizmos/` and `Essentials/Assets/MiniDemos/`.
+Engine-only vector recipes. Runtime line, circle, polyline, spline and spiral drawing is owned by the `RuntimeGizmos` package (below).
 
 ## DotProduct demo — angle between gaze and object
 
 ```typescript
-// Essentials/Assets/MiniDemos/DotProduct/TS/DotProductDemoTS.ts
 // Shows how dot product gives the cosine of angle between two directions
 
 function isLookingAt(camera: SceneObject, target: SceneObject, threshold: number = 0.9): boolean {
@@ -26,7 +25,6 @@ function isLookingAt(camera: SceneObject, target: SceneObject, threshold: number
 ## ScaleBasedOnDistance — scale to maintain apparent size
 
 ```typescript
-// Essentials/Assets/MiniDemos/DirectionShadows/ScaleBasedOnDistance.ts
 @component
 export class ScaleBasedOnDistance extends BaseScriptComponent {
   @input reference: SceneObject   // the camera or anchor point
@@ -46,18 +44,8 @@ export class ScaleBasedOnDistance extends BaseScriptComponent {
 
 ## Runtime line / polyline drawing
 
-```typescript
-// Essentials/Assets/RuntimeGizmos/Line.ts pattern
-// Draw a world-space line segment each frame using a thin box mesh:
-
-function drawLine(start: vec3, end: vec3, lineObj: SceneObject, thickness: number = 0.002): void {
-  const mid = start.add(end).uniformScale(0.5)
-  const len = start.distance(end)
-  const dir = end.sub(start).normalize()
-
-  const up = Math.abs(dir.dot(vec3.up())) > 0.999 ? vec3.right() : vec3.up()
-  lineObj.getTransform().setWorldPosition(mid)
-  lineObj.getTransform().setWorldRotation(quat.lookAt(dir, up))
-  lineObj.getTransform().setLocalScale(new vec3(thickness, thickness, len))
-}
-```
+Do not hand-roll line drawing. Invoke `/ensure-package-installed RuntimeGizmos`, read the
+installed README in full, and follow its `Docs/` links for the gizmos (line, closed polyline,
+circle, spline, spiral), their inputs, import paths, and how to create them from code. The
+package is for debug overlays and simple line art that tracks objects; for thick, styled or
+animated lines use a mesh or line package instead.

@@ -1,6 +1,6 @@
 ---
 name: perfetto-trace-analysis
-description: Analyzes Perfetto (.pftrace) traces for Lens Studio—quick JSON summary first, then optional deep SQL via a persistent trace server. Use when the user mentions .pftrace, Perfetto, Mobile Lens Profiler, Spectacles Monitor traces, frame drops, jank, LAT, or trace performance analysis.
+description: Analyzes Perfetto (.pftrace) traces for Lens Studio via JSON summary and SQL trace server. Use when the user mentions .pftrace, Perfetto, Mobile Lens Profiler, SPECS/Spectacles Monitor, frame drops, jank, LAT, or trace performance analysis.
 user-invocable: true
 ---
 <!--

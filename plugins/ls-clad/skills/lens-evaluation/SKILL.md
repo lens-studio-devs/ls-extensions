@@ -105,7 +105,7 @@ If Level is not provided, and you have interactive-ask facility, perform the fol
 
 If no interactive-ask facility is available (e.g. automation / headless run — the ask tool errors or is absent), and the level is not specified, assume `high` and note that a complex/unspecified Lens defaulted to the most thorough evaluation.
 
-- `Glob("**/Assets/**/*.ts")` → `script_count`.
+- `find . \( -name .git -o -name Cache -o -name Packages -o -name node_modules \) -prune -o -path '*/Assets/*' -name '*.ts' -print | wc -l` → `script_count`.
 - `ListInstalledPackagesTool` → note any heavy packages: `SyncKit` (legacy name `SpectaclesSyncKit`, see `/specs-package-renames`), NDK, `Snap.ML` / ML model packages.
 - `scene-graphql` → count `Interactable` components → `interactable_count`.
 

@@ -1,11 +1,12 @@
 ---
 name: step-init
-description: Spawn to run the project-init step of a Specs build: validate/auto-fix Specs project setup (Camera, DeviceTracking, IK/UIKit packages, prefab, Preview device). Returns blockers[] for the orchestrator to surface.
+description: "Spawn to run the project-init step of a Specs build: validate/auto-fix Specs project setup (Camera, DeviceTracking, IK/UIKit packages, prefab, Preview device). Returns blockers[] for the orchestrator to surface."
 model: inherit
 tools:
   - Skill
   - ToolSearch
   - Read
+  - Write
   - Bash
   - mcp__lens-studio__ListInstalledPackagesTool
   - mcp__lens-studio__InstallLensStudioPackage

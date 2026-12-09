@@ -12,7 +12,8 @@ SPDX-License-Identifier: Apache-2.0
 
 **Requirements:** Lens Studio 5.25+ (Lens Scripting 376+), Specs. The anchor API is built into
 Lens Studio: no package is needed for the API itself. Lens Studio Preview has **no anchor
-service**: test persistence on device.
+service**: test persistence on device (the package, if used, only simulates a remembered pose
+in Preview).
 
 ## Concepts
 
@@ -73,41 +74,17 @@ switch area: `close()` the session and open a new one.
 8. **Geo position** answers for Custom Location anchors only; ask for the location permission and
    handle refusal (the Promise rejects).
 
-## Package: AnchorExamples (4.0.0)
+## Package: AnchorExamples
 
-AnchorExamples wraps the native API in a reusable controller, ships a one-component persistent
-example and a full widget demo. Use it when the Lens needs more than one anchored object or named
-areas; for a single anchor the core flow above is enough.
+The native flow above is enough for one anchored object. When the Lens needs several
+anchored objects, named areas (home vs office), or a ready persistent-content component, use
+the `AnchorExamples` package instead of re-implementing session handling.
 
-- **AnchorController** (singleton helper, not a component): one session at a time, re-opened when
-  the area changes; create + save in one call; restore by id or discovery; tracker management with
-  state and uncertainty events; Custom Location geo position. In Preview every call is a no-op that
-  returns `null` / `false` (`isSupported` is false).
-
-```ts
-import {AnchorController} from "AnchorExamples.lspkg/Scripts/AnchorController"
-
-const anchors = AnchorController.getInstance()
-const session = await anchors.openSession("home")             // null in Preview
-const anchor = savedId
-  ? await anchors.resolveAnchor(savedId)
-  : await anchors.createAndSaveWorldAnchor(target.getTransform().getWorldTransform())
-anchors.onTrackingStateChanged.add(({target: t, state}) => {
-  if (t === target) print(AnchorController.stateName(state))
-})
-anchors.track(target, anchor)                                  // AnchorComponent on target
-const geo = await anchors.getGeoPosition(customAnchor)         // Custom anchors only; null otherwise
-```
-
-- **PersistentAnchorExample** (`Examples/Native/PersistentAnchorExample`): a component with inputs
-  `content`, `area`, `placeDistance` (cm), `maxUncertaintyCm`. On start it restores last launch's
-  anchor (stored id, then `onAnchorNearby`) or creates and saves one in front of the wearer, and
-  shows `content` only while tracking within the uncertainty budget. Methods: `placeHere()`,
-  `forget()`, `clearArea()`. Do not combine it with the demo prefab in one scene: both drive the
-  controller's single session.
-- **Demo prefab** `AnchorExamples__PLACE_IN_SCENE`: named areas (up to 9), Note / Watch / Photo
-  widgets stored relative to the anchored parent, surface snapping. Needs the InteractionKit prefab
-  in the scene. Delete its `Guide` and `ExampleCarousel` children in your own Lens.
+Invoke [ensure-package-installed](../ensure-package-installed/SKILL.md) for
+`AnchorExamples` and follow its **Package documentation handoff** and evidence contract.
+Read only the linked topics the task needs. The package docs own the controller,
+the one-component persistent example, the demo prefab, their inputs, Preview simulation
+behaviour and limits, including which of its pieces may share a scene.
 
 ## Verify
 

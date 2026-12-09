@@ -1,6 +1,6 @@
 ---
 name: specs-world-query
-description: Place objects on real-world surfaces using the WorldQueryModule — fast ray casting against physical surfaces, depth hit testing, surface normals, and semantic ground detection. Load when implementing surface placement, AR object spawning on floors/tables, or real-world surface interaction.
+description: Choose and verify custom SPECS surface queries with WorldQueryHit or engine World Query. Route guided placement to Surface Placement.
 user-invocable: false
 paths: "**/*.ts"
 ---
@@ -9,191 +9,83 @@ Copyright 2026 Specs Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# World Query Module — Surface Hit Testing
+# World Query — Surface Placement on Specs
 
-Lightweight, fast ray casting against real surfaces. Optimized for Specs wearable.
+Use this skill to pick a surface-placement capability and to apply the
+version-independent footguns. Do not use it as an API reference: the World
+Query Module's members live in the project's installed `StudioLib.d.ts`, and
+package APIs live in the installed package docs.
 
-**Requirements:** Add `WorldQueryModule` to project. Requires IK for interactor-based ray.
+Load `/lens-api` for generic Lens TypeScript lifecycle and events, and
+`/specs-interaction-recipes` for custom placement input.
+For the guided `SurfacePlacement` package workflow, invoke
+[ensure-package-installed](../ensure-package-installed/SKILL.md) and follow its
+**Package documentation handoff**. This skill owns custom surface queries and
+capability selection.
 
-> **Performance note:** Updates at ~5Hz — suitable for static/slow surfaces only. Not for fast-moving objects.
+## Select the capability
 
-Reference: `Essentials/` (raycasting examples), `WorldQueryHit` package from Asset Library
+| The experience needs… | Use |
+|---|---|
+| Guided placement on a floor, table, wall or near the hand | `SurfacePlacement` package through the documentation handoff below |
+| A cursor that follows a hand/controller ray over surfaces, semantic labels, and copy-on-release | `WorldQueryHit` package (reference implementation to copy and trim) |
+| Custom, continuous hit tests that drive your own logic | World Query Module (engine API) directly |
+| Precise mesh raycasts | World mesh hit testing on `DeviceTracking` |
+| Physics raycasts against scene colliders | `Physics` probes |
+| Raw depth at a screen point | Depth texture sampling |
 
----
+Neither package anchors or persists content across sessions. For published
+scans, route persistence to [Custom Locations](../specs-custom-locations/SKILL.md).
 
-## Setup
+## Load the installed package contract
 
-```typescript
-const WorldQueryModule = require('LensStudio:WorldQueryModule') as WorldQueryModule
-```
+Invoke [ensure-package-installed](../ensure-package-installed/SKILL.md) for
+the selected surface-placement package and follow its **Package documentation handoff** and evidence
+contract. Load only topics needed by the selected capability.
 
-Two ways to create a session:
+## Use the World Query Module directly
 
-```typescript
-// With default options
-const session: HitTestSession = WorldQueryModule.createHitTestSession()
+Get the module with `require("LensStudio:WorldQueryModule")` and read the
+`HitTestSession`, `HitTestSessionOptions`, and `WorldQueryHitTestResult`
+declarations in the installed `StudioLib.d.ts` before writing code.
 
-// With custom options
-const options = HitTestSessionOptions.create()
-options.filter = true
-const session: HitTestSession = WorldQueryModule.createHitTestSessionWithOptions(options)
+- **Start the session before hit testing.** Depth computation runs only after
+  `start()`; a session that was never started returns nothing.
+- **Configure options before creating the session.** Changing options later
+  does not affect an existing session.
+- **Treat a `null` result as normal.** The depth map covers only the camera's
+  field of view; a ray outside it, or a lost hand, returns no hit. Hide the
+  cursor on `null` and never place at a stale last position.
+- **Results update at a low rate.** Use hit tests for static or slow surfaces,
+  not for tracking fast-moving objects; smooth the cursor if it jitters.
+- **Semantic classification requires Experimental APIs** enabled in Project
+  Settings. Treat a classification as a hint, not placement permission.
+- **Orient to the surface normal with a horizontal fallback.** When the normal
+  is nearly parallel to world up, the cross product with up degenerates; pick a
+  fixed forward for floors and tables.
+- **Never hit-test or place while the ray targets UI.** Gate placement on the
+  interactor not targeting an Interactable so a pinch on a button does not also
+  drop an object behind the panel.
+- **Lens Studio Preview returns no World Query hits.** Verify startup, logs,
+  and UI in Preview; verify acquisition, cursor, and placement on device.
 
-// IMPORTANT: must call start() before the session will produce results
-session.start()
-```
+## Design guidance
 
----
+- Show a visible cursor or reticle aligned to the surface before confirming.
+- Confirm placement with an explicit, recoverable action and offer a reset.
+- Keep UI panels out of the line of sight to the surfaces users point at.
+- Place content world-anchored on the surface; do not re-parent it to the head.
 
-## Basic Surface Placement
+## Verify
 
-```typescript
-// WorldQueryModule required — see Setup
-import {IK} from "InteractionKit.lspkg/IK"
-import {InteractorTriggerType} from "InteractionKit.lspkg/Core/Interactor/Interactor"
+1. Real type-check passes, with every package import resolving in the installed
+   package.
+2. Preview starts with no lens-script errors and nothing renders at the user's
+   origin.
+3. On device: the cursor follows floor, wall, and table aligned to the normal;
+   confirming places content at the cursor pose; looking away or losing the
+   hand and then confirming places nothing.
 
-@component
-export class SurfacePlacer extends BaseScriptComponent {
-  @input
-  @hint("Object to preview on surface (will follow pointing)")
-  targetObject: SceneObject
-
-  @input
-  @hint("Enable hit test result smoothing")
-  filterEnabled: boolean = true
-
-  private hitTestSession: HitTestSession
-
-  onAwake(): void {
-    const options = HitTestSessionOptions.create()
-    options.filter = this.filterEnabled
-    this.hitTestSession = WorldQueryModule.createHitTestSessionWithOptions(options)
-
-    // MUST call start() — depth computation only runs after this
-    this.hitTestSession.start()
-
-    this.targetObject.enabled = false
-    this.createEvent('UpdateEvent').bind(() => this.onUpdate())
-  }
-
-  private onUpdate(): void {
-    const interactor = IK.InteractionManager.getTargetingInteractors().shift()
-    if (!interactor?.isActive() || !interactor.isTargeting()) {
-      this.targetObject.enabled = false
-      return
-    }
-
-    this.hitTestSession.hitTest(
-      interactor.startPoint,
-      interactor.endPoint,
-      (result: WorldQueryHitTestResult | null) => this.onHitResult(result, interactor)
-    )
-  }
-
-  private onHitResult(result: WorldQueryHitTestResult | null, interactor): void {
-    if (!result) {
-      this.targetObject.enabled = false
-      return
-    }
-
-    this.targetObject.enabled = true
-
-    // Place at hit position
-    const tr = this.targetObject.getTransform()
-    tr.setWorldPosition(result.position)
-
-    // Orient to surface normal
-    const normal = result.normal
-    const EPSILON = 0.01
-    let lookDir: vec3
-    if (1 - Math.abs(normal.normalize().dot(vec3.up())) < EPSILON) {
-      lookDir = vec3.forward()  // surface is nearly horizontal
-    } else {
-      lookDir = normal.cross(vec3.up())
-    }
-    tr.setWorldRotation(quat.lookAt(lookDir, normal))
-
-    // Spawn on pinch release
-    if (interactor.previousTrigger !== InteractorTriggerType.None &&
-        interactor.currentTrigger === InteractorTriggerType.None) {
-      this.spawnAtHit(result)
-    }
-  }
-
-  private spawnAtHit(result: WorldQueryHitTestResult): void {
-    print("[WorldQuery] Spawning at: " + result.position)
-    this.sceneObject.copyWholeHierarchy(this.targetObject)
-  }
-}
-```
-
----
-
-## Hit Test Result Properties
-
-```typescript
-result.position      // vec3 — world position of hit
-result.normal        // vec3 — surface normal at hit point
-result.classification // SurfaceClassification — e.g. Ground, None (requires Experimental)
-```
-
----
-
-## Semantic Ground Detection (Experimental)
-
-Detect specifically floor/ground surfaces:
-
-```typescript
-// Enable Experimental APIs in Project Settings first
-
-const options = HitTestSessionOptions.create()
-options.filter = true
-options.classification = true  // enable semantic surface type
-
-const session = WorldQueryModule.createHitTestSessionWithOptions(options)
-session.start()  // required before hitTest will return results
-
-session.hitTest(rayStart, rayEnd, (result: WorldQueryHitTestResult) => {
-  if (!result) return
-
-  switch (result.classification) {
-    case SurfaceClassification.Ground:
-      print("[WorldQuery] Hit ground!")
-      this.placeOnGround(result.position, result.normal)
-      break
-    case SurfaceClassification.None:
-      print("[WorldQuery] Hit unknown surface")
-      break
-  }
-})
-```
-
----
-
-## Custom Ray (without IK interactor)
-
-```typescript
-// Cast ray from arbitrary points (session must be started — see Setup)
-const rayStart = new vec3(0, 0, 0)
-const rayEnd = new vec3(0, -100, 0)  // straight down
-
-session.hitTest(rayStart, rayEnd, (result) => {
-  if (result) {
-    print("[WorldQuery] Hit at: " + result.position)
-  } else {
-    print("[WorldQuery] No hit (ray outside FOV)")
-  }
-})
-```
-
-> Returns `null` if the ray falls **outside the camera field of view** — the depth map only covers what Specs can see.
-
----
-
-## Alternatives
-
-| Use case | API |
-|----------|-----|
-| Fast surface placement | `WorldQueryModule` (this) |
-| Precise mesh raycasting | `DeviceTracking.hitTestWorldMesh()` |
-| Physics-based raycasting | `Physics.Probe.raycast()` |
-| Raw depth at UV point | `DepthTexture.sampleDepthAtPoint()` |
+Report `package_doc_provenance` (installed version, docs read,
+`installed_source_checked`, `documentation_gaps`) for each package used, in the
+installer’s evidence contract.

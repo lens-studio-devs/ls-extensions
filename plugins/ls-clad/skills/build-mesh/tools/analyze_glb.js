@@ -6,7 +6,7 @@
 // Usage: node analyze_glb.js <file.glb> [--dump-positions] [--dump-json] [--aabb] [--shape]
 //
 // --aabb:  emit only the unified AABB lines (Lens Studio cm + center offset).
-//          Used by the FAST3D pipeline to align with voxel_toolkit's stdout format.
+//          Used by the SPECS pipeline to align with voxel_toolkit's stdout format.
 // --shape: emit a SHAPE line (axis-sorted dims, flatness ratio, flat/sliver flags).
 //          Cheap, no-dependency sanity check for the pose-and-completeness contract —
 //          catches the "asked for a sphere, got a flat disc" failure mode from AABB alone.
@@ -65,7 +65,7 @@ if (dumpJson) {
 
 if (orientMeta) {
     // The canonical-orientation stamp written by normalize_glb.js --mark-canonical.
-    // A skill reads this to know whether a mesh is already oriented to LS forward.
+    // A skill reads this to know whether a mesh is already oriented to the canonical asset front (-Z).
     // Absent → the mesh came from outside the system (or pre-dates canonicalization)
     // and must be detected + baked + stamped before use.
     const m = jsonData.asset && jsonData.asset.extras && jsonData.asset.extras.lsCanonical;

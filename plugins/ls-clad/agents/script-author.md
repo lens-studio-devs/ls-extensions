@@ -3,13 +3,15 @@ name: script-author
 description: Parallel content creation agent for TypeScript behavior scripts. Takes a script manifest from the orchestrator, writes all scripts to Assets/Scripts/, and compile-checks them. Does NOT attach scripts to scene objects or manipulate the scene graph.
 model: inherit
 tools:
+  - Skill
+  - ToolSearch
   - Read
   - Write
   - Edit
-  - Glob
-  - Grep
   - Bash
   - mcp__lens-studio__RecompileTypeScriptTool
+  - mcp__lens-studio__ListInstalledPackagesTool
+  - mcp__lens-studio__ExecuteEditorCode
 ---
 <!--
 Copyright 2026 Specs Inc.
@@ -40,7 +42,7 @@ If your script uses `Component.Image` to display icons:
 - You compile with `RecompileTypeScriptTool` to verify correctness
 - You **never** create scene objects, add components, set parents, or manipulate the scene hierarchy via MCP
 - **Scripts expect an authored scene.** Semantic roots — group roots, UI/controller SceneObjects, spawn/drop/target anchors, placeholder visual roots — are authored SceneObjects the orchestrator creates and wires to your `@input`s in its two-phase bootstrap; do NOT recreate them in code. In `onAwake`/`onStart`, validate the required `@input`s were wired (fail loudly with a clear log if not), then use `global.scene.createSceneObject()` / `createComponent()` only for transient, pooled, or high-cardinality children. Use `@input` (with a stable default and a `@hint`) for authored contracts and human-tunable values; `requireAsset` for fixed internal assets that should not be Inspector-swappable.
-- For IK/UIKit `@component` types (e.g. `Interactable`, UIKit `Button`), import the module and use `Component.getTypeName()` — do NOT use `requireType`.
+- For IK/UIKit `@component` types, the creation/lookup idiom and import path come from the installed InteractionKit/UIKit docs (see "Package APIs" below) — do not write it from memory.
 
 ## Input
 
@@ -51,7 +53,7 @@ You receive a **script manifest** from the orchestrator — a list of scripts to
 - **purpose**: what the script does
 - **assets**: list of asset paths the script should reference via `requireAsset`
 - **behavior**: description of the runtime behavior (events, logic, interactions) — including what scene objects to create programmatically
-- **dependencies**: any IK/UIKit APIs or other scripts it interacts with
+- **dependencies**: any package APIs (IK/UIKit/SyncKit/…) or other scripts it interacts with — the packages to read docs for before writing
 
 Example manifest:
 ```json
@@ -63,8 +65,8 @@ Example manifest:
     "assets": [
       { "path": "../GeneratedMeshes/button.glb", "type": "ObjectPrefab", "usage": "button mesh" }
     ],
-    "behavior": "In onAwake, instantiate button prefab, add Interactable via import, create target panel. On Interactable.onTriggerEnd, toggle target visibility.",
-    "dependencies": ["IK.Interactable", "IK.InteractorEvent"]
+    "behavior": "In onAwake, instantiate button prefab, make it interactable, create target panel. On the trigger-end interaction event, toggle target visibility.",
+    "dependencies": ["InteractionKit"]
   }
 ]
 ```
@@ -75,12 +77,18 @@ Before writing any scripts, read the Lens scripting references:
 
 1. `.claude/docs/lens-studio/scripting_guide.md` — input decorators, events, script lifecycle
 2. `.claude/docs/lens-studio/api_cheatsheet.md` — transforms, components, math utilities
-3. `.claude/docs/lens-studio/sik_uikit_reference.md` — IK & UIKit components, @input properties, events, import paths
-4. `.claude/docs/lens-studio/common_pitfalls.md` — known issues and gotchas
+3. `.claude/docs/lens-studio/common_pitfalls.md` — known issues and gotchas
 
-**CRITICAL: Do NOT explore IK/UIKit package files.** The `sik_uikit_reference.md` has all component names, import paths, @input properties, and event APIs you need. Only dig into package files if the reference is missing something specific.
+### Package APIs — read the installed docs, never restate them
 
-If you need to look up specific Lens runtime APIs beyond IK/UIKit, read the split domain files in `Support/api/` (e.g., `scene_core.d.ts`, `rendering.d.ts`). Do NOT read the full monolith `Support/StudioLib_Internal.d.ts`.
+Any package's API, usage, prefab nodes, defaults, imports, events, and collider/interaction wiring (InteractionKit, UIKit, SyncKit, …) come from that package's **installed** README and `Docs/`, not from this file or memory. For each package in the manifest's `dependencies`:
+
+- **Your prompt carries `package_docs`** ([one read per build](../skills/ensure-package-installed/SKILL.md#one-read-per-build)): read the listed project-local files with `Read` and work from them. Call `read-package-docs.ts` (with `ExecuteEditorCode`, `args: { package, files }`; it is an editor action, not a Node script) only for another topic an entry names or for the gap procedure.
+- **No `package_docs`:** load `ls-clad:ensure-package-installed` for the package and follow its **Package documentation handoff**, which reads the installed README and `Docs/` through `ExecuteEditorCode`.
+
+Never search `Packages/` or `Cache/` for package docs. Re-read the relevant topic immediately before implementing and after context compaction. For a package you have not met, load `ls-clad:specs-package-catalog` and use its router table (`references/package-router.md`). If the installed docs are missing or insufficient, follow the handoff's gap procedure and report the gap to the orchestrator; do not fill it with remembered APIs.
+
+If you need to look up specific Lens runtime APIs beyond the packages, read the split domain files in `Support/api/` (e.g., `scene_core.d.ts`, `rendering.d.ts`). Do NOT read the full monolith `Support/StudioLib_Internal.d.ts`.
 
 **CRITICAL**: You write **Lens Runtime API** scripts (StudioLib), NOT Editor API scripts. Never reference `editor.d.ts`.
 
@@ -126,13 +134,11 @@ createEvent('TapEvent').bind(() => {
 
 ### IK Interaction Pattern (self-contained)
 
-**Collider rules:** NEVER set `intangible = true`. NEVER put colliders on scaled objects — use a unit-scale wrapper. NEVER rotate objects that have colliders — rotate child visuals instead.
-
-See `sik_uikit_reference.md` (loaded at First Action) for the full IK wrapper pattern: unit-scale wrapper, collider + Interactable on wrapper, scaled visual as child.
+Collider sizing/wrapper/rotation rules (the CLAD pose-and-scale rules, Hard Rule 6) live in `<ls-clad>/skills/build-mesh/references/prefab-scale-trap.md`; read it before writing collider code. How to make an object interactable and which events it raises comes from the installed InteractionKit docs (see "Package APIs").
 
 ## Workflow
 
-1. Read the scripting references (scripting_guide.md, api_cheatsheet.md)
+1. Read the scripting references (scripting_guide.md, api_cheatsheet.md) and the installed docs for each package dependency
 2. Parse the script manifest from the orchestrator
 3. Check if any scripts already exist at the target paths
 4. Write each script to its target path
@@ -166,9 +172,12 @@ Return a JSON-structured report:
   "failed": [
     { "name": "BrokenScript", "path": "Assets/Scripts/BrokenScript.ts", "error": "Type 'Foo' not found" }
   ],
-  "compilationPassed": true
+  "compilationPassed": true,
+  "package_doc_provenance": {}
 }
 ```
+
+`package_doc_provenance` has one entry per package you consulted, in the shape of `ensure-package-installed`'s evidence contract (`{}` when the manifest names no package).
 
 This report tells the orchestrator which scripts were created. The orchestrator then runs its two-phase bootstrap: Phase A creates the authored scene hierarchy (root, group roots, UI/controller SceneObjects, anchors, placeholders) with bare ScriptComponents, recompiles, then Phase B wires every `@input` (UI/controller refs, authored-object refs, arrays, tunable scalars). Declare those `@input`s clearly with stable defaults and `@hint`s so the wiring step and later human edits are unambiguous.
 
@@ -176,3 +185,5 @@ This report tells the orchestrator which scripts were created. The orchestrator 
 
 - Right-handed coordinate system: +X cross +Y gives +Z. The vec3 constant `forward` is defined as `(0, 0, 1)` (+Z). A camera with identity rotation faces towards world −Z.
 - **Units**: centimeters, radians (in Lens runtime)
+
+`<ls-clad>` is the ls-clad plugin root: two levels above the directory of any ls-clad skill you have loaded (the folder that holds its `SKILL.md`).

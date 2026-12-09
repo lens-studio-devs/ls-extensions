@@ -141,5 +141,5 @@ export class ScorePanelUI extends BaseScriptComponent {
 ```
 
 ## Notes
-- **Audio:** the LowLatency/LowPower playback split in `ls-clad/references/essential-patterns-code.md` §8/§9 is Specs *device-power* behavior — a phone Lens does not need that handling. Play SFX/music with a plain `AudioComponent` (`play(1)` one-shot, `play(-1)` loop for a background bed). The music-description derivation (`music-description-heuristic.md`) is fully portable and used unchanged.
+- **Audio:** the LowLatency/LowPower playback split in `essential-patterns-code.md` §8/§9 is Specs *device-power* behavior — a phone Lens does not need that handling. Play SFX/music with a plain `AudioComponent` (`play(1)` one-shot, `play(-1)` loop for a background bed). The music-description derivation (`music-description-heuristic.md`) is fully portable and used unchanged.
 - **`faceDirection` yaw math** (`atan2(dir.x, -dir.z)`) in `essential-patterns-code.md` §10 is portable (Lens Studio right-handed, +Z forward) — reuse for orienting world content toward the camera/target.

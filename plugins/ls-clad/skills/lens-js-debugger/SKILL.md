@@ -20,6 +20,11 @@ The CLI wrapper is `<skill-dir>/scripts/lsdbg`. Run it once with `install-link` 
 on `$PATH` (the examples assume that); until then, invoke by absolute path. **Never** stash the path
 in a shell variable — each Bash call is a fresh shell, so `$LSDBG` comes back empty.
 
+<a id="project-instance"></a>
+Run `lsdbg` from inside the Lens Studio project directory (the one holding the `.esproj`) or a
+subdirectory. It debugs the Lens Studio instance that has that project open, using the port
+recorded in the project's `.vscode/launch.json`, and falls back to port 9222 when that file has none.
+
 ## Happy path (single preview)
 
 Most bugs need exactly this loop:

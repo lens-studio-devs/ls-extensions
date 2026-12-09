@@ -199,7 +199,7 @@ function handleWrites(chunk, handleNames) {
 // ---------------------------------------------------------------------------
 function checkFile(file, src, project, opts, findings) {
   const rel = path.basename(file);
-  const isUiModule = /UI\.ts$/.test(rel) || rel === "UIKitHelpers.ts";
+  const isUiModule = /UI\.ts$/.test(rel) || /UIHelpers?\.ts$/.test(rel);
   const add = (level, check, index, message) =>
     findings.push({ level, check, file: rel, line: index == null ? null : lineOf(src, index), message });
 

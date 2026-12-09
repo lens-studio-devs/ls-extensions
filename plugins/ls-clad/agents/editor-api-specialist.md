@@ -7,7 +7,7 @@ tools:
   - mcp__lens-studio__scene-graphql
   - mcp__lens-studio__asset-graphql
   - Read
-  - Grep
+  - Bash
 skills:
   - editor-api
 ---

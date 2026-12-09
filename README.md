@@ -2,7 +2,7 @@
 
 AI agent extensions for Lens Studio development, packaged as plugins for multiple agentic coding platforms.
 
-For more CLAD documentation, see [developers.specs.com/docs/clad](https://developers.specs.com/docs/clad).
+For more CLAD documentation, see [What Is CLAD](https://docs.lensstudio.com/build-with-ai/clad/about/what-is-clad) on docs.lensstudio.com.
 
 ## Supported Agentic Platforms
 

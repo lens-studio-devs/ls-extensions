@@ -77,8 +77,9 @@ behavior during this move.
 
 Read `/specs-bootstrap-scene` and its `references/bootstrap-shape.md` for the
 canonical Phase A → recompile → Phase B sequence, theme ordering, reference
-wiring, and save procedure. Take UIKit API and theme values from `/specs-build-ui`
-(`references/uikit-4.0.md`); do not duplicate bootstrap mechanics here.
+wiring, and save procedure. Take UIKit API and theme values from the installed UIKit docs
+(`/ensure-package-installed UIKit`, then its README and `Docs/` links; `/specs-build-ui` adds the CLAD rendering rules);
+do not duplicate bootstrap mechanics or package API here.
 
 Write new component files and retain the original prototype script unchanged.
 Create replacement roots **disabled**, using the recorded poses and appropriate

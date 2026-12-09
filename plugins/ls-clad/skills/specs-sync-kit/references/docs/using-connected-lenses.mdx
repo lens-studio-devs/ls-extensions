@@ -5,13 +5,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # Using Connected Lenses
 
-> Upstream docs for figures and diagrams: [Using Connected Lenses](https://developers.snap.com/spectacles/about-spectacles-features/connected-lenses/using-connected-lenses).
+> Upstream docs for figures and diagrams: [Using Connected Lenses](https://docs.lensstudio.com/develop/capabilities/connected-lenses/using-connected-lenses).
 
-SnapOS provides multiple entry points for Connected Lenses on Spectacles. A Connected Lens session can be created or joined from Lens Explorer.
+SnapOS provides multiple entry points for Connected Lenses on Specs. A Connected Lens session can be created or joined from Lens Explorer.
 
 ## Creating a New Session
 
-> See [Creating a New Session](https://developers.snap.com/spectacles/about-spectacles-features/connected-lenses/using-connected-lenses#creating-a-new-session) in the upstream docs for diagrams.
+> See [Creating a New Session](https://docs.lensstudio.com/develop/capabilities/connected-lenses/using-connected-lenses#creating-a-new-session) in the upstream docs for diagrams.
 
 Connected Lenses are available under the Multiplayer section of Lens Explorer. To start a Connected Lens session, follow these steps:
 
@@ -29,7 +29,7 @@ There are two ways to join an active Connected Lens session from Lens Explorer:
 
 ### Multiplayer Category
 
-> See [Multiplayer Category](https://developers.snap.com/spectacles/about-spectacles-features/connected-lenses/using-connected-lenses#multiplayer-category) in the upstream docs for diagrams.
+> See [Multiplayer Category](https://docs.lensstudio.com/develop/capabilities/connected-lenses/using-connected-lenses#lens-entry-point---multiplayer) in the upstream docs for diagrams.
 
 1. Select the **Multiplayer** category in Lens Explorer.
 1. Launch the same Lens as the person you want to join.
@@ -38,21 +38,20 @@ There are two ways to join an active Connected Lens session from Lens Explorer:
 
 ### Active Nearby Category
 
-> See [Active Nearby Category](https://developers.snap.com/spectacles/about-spectacles-features/connected-lenses/using-connected-lenses#active-nearby-category) in the upstream docs for diagrams.
+> See [Active Nearby Category](https://docs.lensstudio.com/develop/capabilities/connected-lenses/using-connected-lenses#joining-an-existing-session) in the upstream docs for diagrams.
 
 1. Select the **Active Nearby** category in Lens Explorer. Lens Explorer will show tiles of Connected Lenses sessions that are active around you.
 1. Select the tile for a Connected Lens session you would like to join.
 
 ## Establishing a Shared Coordinate Space
 
-> See [Establishing a Shared Coordinate Space](https://developers.snap.com/spectacles/about-spectacles-features/connected-lenses/using-connected-lenses#establishing-a-shared-coordinate-space) in the upstream docs for diagrams.
+> See [Establishing a Shared Coordinate Space](https://docs.lensstudio.com/develop/capabilities/connected-lenses/using-connected-lenses#establishing-a-shared-coordinate-space) in the upstream docs for diagrams.
 
-Connected Lenses on Spectacles are colocated. The first user to join the Lens establishes the shared coordinate space automatically. Subsequent players are guided to look at a friend who has already colocated to align their space with theirs.
+Connected Lenses on Specs are colocated. The first user to join the Lens establishes the shared coordinate space automatically. Each later user's Specs discover that shared location nearby and align to it; no manual mapping step is needed. If the Lens uses a Custom Location, every user localizes against that location instead (see Connected Custom Location (`ls-clad:specs-custom-locations`)).
 
 Ensure successful colocation by:
 
-- Facing your friend and looking at them head-on
-- Standing within 2 meters of the friend you are looking at
+- Being in the same physical space as the users already in the session
 - Using adequate lighting to make features of your space detectable
 
-Once you colocate successfully, Connected Lenses session setup is complete!
+Session setup is complete once the shared location is found; SyncKit then enables the content under `EnableOnReady`. A leave hides that content again until the next join is ready (see Leave and rejoin (the installed SyncKit docs' leave-and-rejoin topic, via `ensure-package-installed`)).

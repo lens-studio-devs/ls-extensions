@@ -14,7 +14,15 @@ SPDX-License-Identifier: Apache-2.0
 
 > User must be logged in + paired to Snapchat, with location permission enabled.
 
-Reference: `Navigation Kit/`
+Location is a Lens Studio engine API; the installed `StudioLib.d.ts` owns its exact members.
+
+## Related package
+
+To guide the wearer to GPS coordinates, Custom Location scans or scene objects
+with direction and distance feedback, invoke
+[ensure-package-installed](../ensure-package-installed/SKILL.md) for
+`NavigationKit` and follow its **Package documentation handoff**. Use the
+engine API below for raw GPS, heading and custom placement logic.
 
 ---
 
@@ -60,8 +68,6 @@ export class LocationTracker extends BaseScriptComponent {
 }
 ```
 
-Full logging example: `resources/docs/location.mdx`.
-
 ---
 
 ## GeoLocationAccuracy Modes
@@ -78,7 +84,7 @@ Full logging example: `resources/docs/location.mdx`.
 
 ## 6DoF AR Placement from GPS
 
-For a full 6DoF world pose from lat/lon/altitude + NorthAlignedOrientation, see `Navigation Kit/Assets/Scripts`. Use **Navigation** accuracy (above) so the GPS-driven 6DoF pose is available for outdoor AR content placement.
+Use **Navigation** accuracy (above) so the GPS-driven 6DoF pose is available for outdoor AR content placement. For place-to-place guidance built on that pose, use the `NavigationKit` package (see *Related package*).
 
 ---
 

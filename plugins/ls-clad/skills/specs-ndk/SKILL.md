@@ -16,6 +16,15 @@ SPDX-License-Identifier: Apache-2.0
 - User asks to add exports, implement host functions, or fix builds for that module.
 - User is doing SpecsNDK + CoreJs ABI work and already has a `.esproj` / `Assets/` tree.
 
+## Related package
+
+To stream or record camera, AR, UI, and mic layers from a Lens (live capture studio, separate
+tracks, on-device MP4), do not scaffold a module — use the `NDKCapture` package. Run
+[`/ensure-package-installed`](../ensure-package-installed/SKILL.md) for `NDKCapture` and follow its **Package documentation handoff**
+(including its gap procedure); the installed README and the topics it links
+own the prefab, inputs, and bundled native module of that version.
+Use this skill only for the SpecsNDK setup and build basics those docs defer to CLAD.
+
 ## Prerequisites (always, in order)
 
 0. **SpecsNDK + CMake check (start of every specs-ndk task)**

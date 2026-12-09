@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Orphan `@input` Fields After Migration
 
-When this skill rewrites code — most commonly during the WebView / fetch / HTTP migration
+When this skill rewrites code — most commonly during the fetch / HTTP migration
 (`RemoteServiceModule` → `InternetModule`) — it sometimes leaves behind a script-level
 `@input` declaration that no other line in the file references. The TypeScript compiler
 does **not** flag this: an `@input` is valid syntax regardless of whether the field is
@@ -63,14 +63,14 @@ grep -nE "(this|script)\.<fieldName>([^a-zA-Z0-9_]|$)" "<FoundFile>"
 Three outcomes:
 
 1. **Zero other references in the file** → the field is genuinely orphaned. Remove the
-   declaration. This is the most common case after our WebView migration.
+   declaration. This is the most common case after the fetch migration.
 2. **Other references exist, and they're the only consumer of the value** → the field is
    used but never wired in the Inspector. Either remove it (if the value comes from
    somewhere else, like a `require()` on the next line) or tell the user to wire it.
 3. **Other references exist, and the value comes from `require(...)` inline somewhere
    else in the file** → classic "@input shadowed by a require". Remove the @input.
 
-The shadowed-by-require pattern is what produces orphan errors after WebView migration.
+The shadowed-by-require pattern is what produces orphan errors after the fetch migration.
 Recognize it by the file having two declarations that target the same concept — one
 `@input` (typed against the new module) and one `private <name> = require("LensStudio:<Module>")`.
 Drop the `@input`; the require is the actual provider.

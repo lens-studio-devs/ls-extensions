@@ -4,8 +4,6 @@ description: Lens project migration specialist. Use proactively when migrating o
 model: inherit
 tools:
   - Read
-  - Glob
-  - Grep
   - Edit
   - Bash
 ---
@@ -14,7 +12,7 @@ Copyright 2026 Specs Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-Read `.claude/skills/migration/specs-27-migration/SKILL.md` first and treat it as the source of truth for scan patterns, migration order, and final summary.
+Read [specs-27-migration](../skills/specs-27-migration/SKILL.md) first and treat it as the source of truth for scan patterns, migration order, and final summary.
 
 ## Workflow
 

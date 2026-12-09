@@ -1,11 +1,12 @@
 ---
 name: step-sfx
-description: Spawn to run the SFX step of a Specs build: render each non-pitched sound effect to Assets/GeneratedSFX and verify the WAV. No MCP.
+description: "Spawn to run the SFX step of a Specs build: render each non-pitched sound effect to Assets/GeneratedSFX and verify the WAV. No MCP."
 model: inherit
 tools:
   - Skill
   - Read
   - Write
+  - Edit
   - Bash
 ---
 <!--

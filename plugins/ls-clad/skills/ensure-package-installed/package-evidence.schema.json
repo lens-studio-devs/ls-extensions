@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Installed package documentation evidence",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": [
+      "installed_version",
+      "documentation_source",
+      "docs_read",
+      "installed_source_checked",
+      "imports_verified",
+      "documentation_gaps"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "installed_version": {
+        "type": "string",
+        "minLength": 1
+      },
+      "documentation_source": {
+        "enum": [
+          "installed_package_readme",
+          "installed_source"
+        ]
+      },
+      "docs_read": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "installed_source_checked": {
+        "type": "boolean"
+      },
+      "imports_verified": {
+        "type": "boolean"
+      },
+      "documentation_gaps": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "recipes_copied": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "examples_package": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Companion package whose examples were read for this package (catalog examples_package); it has its own entry too."
+      }
+    },
+    "description": "installed_source_checked is true whenever package source or typings were read for an API; that is only allowed after a recorded gap, so it requires a non-empty documentation_gaps.",
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "installed_source_checked": {
+              "const": true
+            }
+          },
+          "required": [
+            "installed_source_checked"
+          ]
+        },
+        "then": {
+          "properties": {
+            "documentation_gaps": {
+              "minItems": 1
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "documentation_source": {
+              "const": "installed_source"
+            }
+          },
+          "required": [
+            "documentation_source"
+          ]
+        },
+        "then": {
+          "properties": {
+            "documentation_gaps": {
+              "minItems": 1
+            },
+            "installed_source_checked": {
+              "const": true
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "documentation_source": {
+              "const": "installed_package_readme"
+            }
+          },
+          "required": [
+            "documentation_source"
+          ]
+        },
+        "then": {
+          "properties": {
+            "docs_read": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+}

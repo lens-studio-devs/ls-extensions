@@ -1,6 +1,6 @@
 ---
 name: specs-sync-kit
-description: Build multiplayer/shared/colocated AR experiences with SyncKit — Connected Lenses, SyncEntity, StorageProperty, Instantiator, networked events/RPCs, ownership transfer, ColocatedWorld placement, the notifyOnReady lifecycle.
+description: "Build and verify shared or colocated SPECS experiences with SyncKit: ownership, synced state, and multiplayer testing."
 user-invocable: false
 ---
 <!--
@@ -10,611 +10,602 @@ SPDX-License-Identifier: Apache-2.0
 
 # SyncKit — Multiplayer Guide
 
-Package: `SyncKit.lspkg`
+Use this skill for multiplayer design, recipe selection, and version-independent
+SyncKit footguns. Do not use it as an API reference: the installed SyncKit
+README and source own imports, class members, signatures, Inspector fields, and
+limits. Visuals (UI, icons, meshes, sound) come from sibling skills (§9).
 
-This skill teaches the network plumbing: shared state, ownership, prefab instantiation, networked events, scene placement, the readiness lifecycle. Visuals (UI, icons, meshes, sound) come from sibling skills — see §9.
+## §0 — Build method
 
-## §0 — Build method (read this first)
+1. **Find the recipe before you design.** Match the concept to a §5 row. When
+   one fits, start from it; reinventing an existing recipe is the most common
+   source of avoidable bugs.
+2. **Build and verify one layer at a time.** SyncKit failures are silent at
+   author time (a claim that "succeeds" but doesn't stick, a gate that quietly
+   disables an object). Confirm each layer with the §11 loop (two joined Previews,
+   Connected Lens Monitor, per-pane checks) before stacking the next.
+3. **Inspect the live object before changing code.** For "I don't see it / can't
+   interact / it desyncs," query the runtime object's transform, scale,
+   ownership, and actual synced values first.
+4. **Check the §10 Preview decoder before fixing flaky behavior.** Host
+   election, user lists, session stickiness, and server time behave differently
+   in the two-pane mock than on hardware. Do not write code to fix the simulator.
 
-Most fresh-agent failures here come from *skipping method*, not from missing docs. Do these in order:
-1. **Find the recipe before you design.** Match your concept to a §1 row first. If one fits (turn-based grid → `TurnTakingGame.ts`; an object each player controls → §6.4 + the §8 interactive-object callout; one host spawns the shared world → §6.3), USE it — reinventing an existing recipe is the #1 source of avoidable bugs.
-2. **Build + verify ONE layer at a time.** SyncKit failures are silent at author-time and only surface at runtime (a claim that "succeeds" but doesn't stick; a gate that quietly disables an object). Confirm each layer in a live two-pane Preview before stacking the next — not build-everything-then-run-once.
-3. **When something's wrong, inspect the live object BEFORE changing code.** For "I don't see it / can't interact / it desyncs," query the runtime object's transform, scale, `doIOwnStore()`, and the actual StorageProperty values first. Iterating on mechanics without looking turns a one-line cause into a dozen rounds.
-4. **Before "fixing" flaky multiplayer behavior, check the §10 Preview decoder.** `isHost()`, `getUsers()`, ownership stickiness, and server-time behave differently in Lens Studio's two-pane mock than on hardware — don't write code to fix the simulator.
+## §1 — Load the installed package contract
 
-## §1 — Quick reference router
+Invoke [ensure-package-installed](../ensure-package-installed/SKILL.md) for
+`SyncKit` and follow its **Package documentation handoff**. Load the installed
+start-menu and colocation guidance before scene placement. Missing or
+insufficient docs go through that handoff's gap procedure.
 
-| What you need | Where to look |
+## §2 — Load-bearing setup rules (re-confirm before you build)
+
+Apply these right after the prefab is in the scene; they are not user TODOs.
+`ls-clad:specs-sync-kit-validator` checks the scene-side rules after the build
+(examples disabled, start mode, device tracking, ready-gated content, entity
+scripts); confirm the platform target and the remaining rules yourself.
+
+1. **Target Specs.** Follow the README's platform steps, and confirm the
+   project `.esproj` has `targetPlatform: Spectacles`; a project scaffolded from a Snapchat
+   template still builds for Snapchat while SyncKit previews fine.
+2. **Camera has Device Tracking in World mode** (README setup step). Without it,
+   colocation fails at runtime.
+3. **Ship with the start-menu start mode.** The installed start-menu README owns
+   the modes. Use the menu-less multiplayer mode only as a temporary debug knob
+   and revert before any handoff, screenshot, or recording (§10 `startMode`).
+   For single-pane testing, use the start menu's mocked-online single-player
+   type so sync code paths run.
+4. **Disable bundled example content.** When the installed prefab carries an
+   `Examples` subtree under `EnableOnReady`, disable it; it is hidden at edit
+   time and renders sample objects over your scene at session-ready. If Preview
+   reloads then exceed the inspection tools' readiness timeout, delete the subtree
+   instead; nothing references it.
+5. **Put all synced content under `Colocated World / EnableOnReady`** (§3).
+6. **Spawn Location-synced prefabs inside the colocated subtree.** An
+   Instantiator whose spawns carry Location-mode transform sync must parent
+   spawns under the colocated world (spawn-as-children plus a wired spawn
+   parent); the default spawns at scene root and throws at instantiate. Read the
+   installed Instantiator inputs for the exact fields.
+7. **Wait for TypeScript compilation before dragging the prefab** into the scene;
+   instantiating early can corrupt its script links.
+8. **For local multi-user testing, use visible Preview panels.** Open them with
+   `PreviewPanelTool` `openPreview` because hidden previews do not join the
+   session, then pass each participant panel's exact title as `previewName` to
+   every preview tool call for that participant.
+
+## §3 — Scene placement
+
+All synced content goes under the SyncKit prefab's
+`Colocated World / EnableOnReady`.
+
+- `Colocated World` is the shared coordinate frame: transforms beneath it mean
+  the same physical place for every user.
+- `EnableOnReady` starts disabled and is enabled at session-ready (and by the
+  start menu in single-player), hiding half-initialized content during mapping.
+- Custom objects placed elsewhere inside the SyncKit prefab are deleted when the
+  prefab is reverted during a package update.
+- **Hierarchy decides when UI renders, not its transform behavior.** Head-locked
+  or billboarded HUDs still go under `EnableOnReady`; at scene root they render
+  at launch on top of the start menu. Place UI at scene root only when it must
+  show before session-ready (a custom lobby replacing the start menu, which you
+  then disable).
+- `[CONFIGURE_ME]` in object names is a hint to humans, not a runtime gate.
+  Never flag the name itself; flag misconfigured properties.
+- For content the first user should face at start (shared HUD, intro panel), use
+  the package's position-initializer helper with transform sync on the shared
+  root, triggered only for the mapper.
+- Location-pinned multiplayer: the installed SyncKit docs (colocation topic) and
+  `/specs-custom-locations`.
+
+## §4 — Readiness
+
+SyncKit has separate readiness gates for the session, each sync entity, and each
+instantiator. **Wait on the gate of the object you are about to call;** chain
+them when a call needs more than one (session → instantiator → instantiate).
+Subscribing to events and declaring storage properties is safe before ready;
+reading synced values, writing, sending events, and instantiating are not. A
+joiner's server value may still be unset inside the ready callback; read the
+current-or-pending value there. The installed `Core/` source names each gate.
+
+**A session can end and come back.** Current SyncKit leaves the session on an
+explicit leave and whenever the OS suspends the Lens on device, then rejoins as
+a new connection. A ready callback does not run again on a return to the same
+session; the installed docs' leave-and-rejoin topic owns the events and what a
+leave clears. Do per-session work (re-spawn your own content, reset local game
+state) per session, not once (§6.4).
+
+**Mode asymmetry.** In the start-menu mode a pane's `EnableOnReady` scripts wake
+only when that user taps Multiplayer, so panes boot seconds apart and a late
+pane misses connection and host events that already fired. Pair every "I am
+authoritative now" event subscription with a per-frame retry in `UpdateEvent`
+(§10).
+
+## §5 — Pattern index
+
+This skill carries no SyncKit code. For each pattern below, the design notes are
+in the section shown; the working code comes from the installed SyncKit package:
+its docs first, then its shipped examples (run the installer's handoff with
+`source: true`, `match: "Examples/"`, and read the example that matches). Write the
+experience's script from those and type-check it against the installed package;
+never from memory.
+
+| Need | Design notes |
 |---|---|
-| Initial project setup (install SyncKit, prefab placement, testing) | §2 Setup |
-| Where in the scene synced content must live | §3 Scene placement |
-| When can I call API X? (`notifyOnReady` gates) | §4 Lifecycle |
-| API surface reference (SessionController, SyncEntity, etc.) | §5 Core API |
-| Sync a SceneObject's transform | §6.1 Transform sync + `references/scripts/TransformSync.ts` |
-| Per-player name tag floating above the head | §6.2 Name tag + `references/scripts/NameTagSpawner.ts` + `NameTagController.ts` |
-| Host-only spawn (one device spawns shared objects) | §6.3 Host-only spawn + `references/scripts/HostOnlySpawner.ts` |
-| Per-player spawn (each device spawns its own copy) | §6.4 Per-player spawn + `references/scripts/PerPlayerSpawner.ts` |
-| Synced two-team scoreboard | §6.5 Scoreboard + `references/scripts/Scoreboard.ts` |
-| Collectible / claim-and-destroy pickup | §6.6 Collectible + `references/scripts/Collectible.ts` |
-| One-shot networked events / RPCs (SFX, gesture broadcast, damage) | §6.7 + `references/scripts/NetworkEventBus.ts` |
-| Per-player avatar with head-follow | §7 + `references/scripts/PlayerAvatarSpawner.ts` + `PlayerAvatarController.ts` |
-| Spawn-stream-fade transient (laser pointer dot, ping marker) | §7 + `references/scripts/TransientSpawner.ts` + `TransientController.ts` |
-| Multi-state player label (status, availability, ping pip) | §7 + `references/scripts/MultiStatePlayerLabel.ts` |
-| Turn-taking game (3×3 grid, X/O, scoreboard, win detection) — *controller only; you render the cell marks (see §7)* | §7 + `references/scripts/TurnTakingGame.ts` |
-| Free-for-all shared state (UI sliders, hand poses) | §7 + `references/scripts/UIKitSharedControls.ts` / `HandSyncBroadcast.ts` |
-| Synchronized countdown timer (server-time based; owner broadcasts remaining for Preview-pane consistency) | §7 + `references/scripts/SyncedTimer.ts` |
-| Targeted ping with response (dual-event RPC) | §7 + `references/scripts/PingResponse.ts` |
-| Movable game piece with cooperative ownership transfer (handler-level gating; canTranslate stays true) | §7 + `references/scripts/ManipulatablePiece.ts` |
-| Draggable piece that locks into one of N discrete target slots on release (Lego, jigsaw, Sokoban, inventory grid) | §7 + `references/scripts/SnapToSlotPiece.ts` |
-| On-demand spawn of session-persistent objects (dispenser bins, dropped pickups, placeable inventory) with optional per-spawn config | §7 + `references/scripts/PersistentSpawner.ts` |
-| Deterministic per-player color from `connectionId` | §7 + `references/scripts/PlayerColorAssigner.ts` / `TeamPalette.ts` |
-| Automatic material color sync | §7 + `references/scripts/MaterialColorSync.ts` |
-| Bitmoji / Snapchat user lookup | §7 + `references/scripts/BitmojiLookup.ts` |
-| Decide between SyncEntity vs RealtimeStore, or between ownership APIs | §8 Decision tables |
-| Choose between `doIOwnStore()` and `isHost()` for host gating (per-entity vs. session-wide) | §5 SyncEntity → "Host gating" callout + §10 "Host gating" pitfall |
-| Make a per-player object interactable only by its owner (pouch / paddle / cursor / piece) — which gate, and the coupling anti-pattern | §8 "Picking the gate for an interactive object" callout + §10 `doIOwnStore()`-gating pitfalls |
-| Auto-start a multiplayer lobby once N players have joined (works across `START_MENU` + `MULTIPLAYER` modes) | §10 host-gating pitfall + EnableOnReady-timing pitfall (combine: claimOwnership entity → `doIOwnStore()` gate → `getUsers().length` → per-frame retry from `UpdateEvent`) |
-| Make late / staggered joiners discover earlier peers (`sendEvent` doesn't replay history) | §6.7 self-delivery callout + §10 late-joiner presence/announce handshake |
-| Handle a player or the host leaving mid-session (cleanup, ownership re-claim, host migration) | §10 "Handle players — and especially the host — leaving" pitfall |
-| Why code that works in `MULTIPLAYER` mode breaks in `START_MENU` (and vice versa) | §10 `startMode` pitfall + `isHost` pitfall + `EnableOnReady`-timing pitfall (mode-asymmetry triad) |
-| **Verify a sync-kit build's structural state** (Examples disabled? `startMode` correct? content under `EnableOnReady`? Device Tracking on Camera? at least one `SyncEntity` in scripts?) | spawn `ls-clad:specs-sync-kit-validator` (read-only post-build verifier; reports issues with concrete fixes for the main agent to apply) |
-| Cross-link to UI / mesh / icon / sound / interaction skills | §9 Cross-references |
-| Avoid common pitfalls (bogus APIs, parity-team fragility, no private state) | §10 Pitfalls |
-| Sync InteractionKit interaction state (slider value, grab, trigger) | §5 "InteractionKit component sync" |
-| Custom Location pinned AR | `references/docs/connected-custom-location.mdx` |
-| Debugging tools (SyncEntityDebug, Connected Lenses Monitor) | `references/docs/debugging.mdx` |
+| Sync one object's transform (manual, selective/conditional axes) | §6.1 |
+| Per-player floating name tag | §6.2 |
+| Host-only spawn of the shared world | §6.3 |
+| Per-player spawn (each device spawns its own) | §6.4 |
+| Two-team scoreboard (owner-arbitrated) | §6.5 |
+| Claim-and-destroy pickup | §6.6 |
+| One-shot networked signals / cross-script bus | §6.7 |
+| Targeted ping with acknowledgement | §6.7 |
+| Per-player avatar following the head | §7 |
+| Short-lived per-event object (laser dot, ping marker) | §7 |
+| On-demand objects that outlive their spawner | §7 |
+| Multi-state player label (status, availability) | §7 |
+| Turn-taking grid game (controller only; you render the marks) | §7 |
+| Unowned shared UI controls (sliders, text input) | §7 |
+| Per-connection broadcast (hand poses, cursors) | §7 |
+| Drift-free shared countdown | §7 |
+| Grabbable piece with cooperative ownership transfer | §7 |
+| Draggable piece that locks into one of N slots | §7 |
+| Deterministic per-player color | §7 |
+| Synced material color | §7 |
+| Specs user lookup (name, Bitmoji) | §7 + the installed SyncKit docs |
+| Keep a player's own data (score, inventory) through a leave and rejoin | §7 |
+| Verify a build: Previews + Connected Lens Monitor, gates G1–G6 | §11 |
+| Structural check after the build | spawn `ls-clad:specs-sync-kit-validator` |
 
-## §2 — Setup
-
-> ⚠️ **CRITICAL — four checks fresh agents routinely skip (1–3 produce visible runtime bugs; 4 ships the wrong platform). Not optional, not user TODOs — apply right after the prefab is installed:**
-> 1. **Disable** `SyncKit / ColocatedWorld [CONFIGURE_ME] / EnableOnReady / Examples` (see step 4)
-> 2. **Verify** `SessionController [CONFIGURE_ME].startMode = "START_MENU"` (see step 5)
-> 3. **Verify** the Camera has `Device Tracking` with `Tracking Mode: World` (see step 7)
-> 4. **Verify** `targetPlatform: Spectacles` in the `.esproj` (see step 6)
-
-1. Install via **Window → Asset Library → Spectacles → Sync Kit**. This auto-installs `Connected Lens Module`, `Location Cloud Storage Module`, and bundled InteractionKit + UIKit.
-2. **Wait for TypeScript compilation** (TypeScript Status panel) before dragging the prefab into the scene — instantiating early can corrupt the prefab's script links.
-3. Drag the InteractionKit package's `Prefabs/InteractionKit.prefab` into the Scene Hierarchy first, then the SyncKit package's `SyncKit.prefab` (package root). 4.0 packages install packed under `Packages/`.
-4. ⚠️ **Disable the bundled `Examples` SceneObject** at `SyncKit / ColocatedWorld [CONFIGURE_ME] / EnableOnReady / Examples`. It's hidden in the Inspector at edit time (because `EnableOnReady` starts disabled), but `SetEnabledOnReady.ts` flips it on at session-ready and bundled sample content (color-cycling cubes, transform demos, etc.) renders on top of your scene. Expand the `SyncKit` prefab → `ColocatedWorld [CONFIGURE_ME]` → EnableOnReady, find `Examples`, uncheck `Enabled`. **Agents: this is one of the most-frequently-missed steps.** Programmatically: `scene-graphql` query for the SceneObject named "Examples" with parent path containing "EnableOnReady", then `setEnabled(id, false)`. Verify by re-querying — if its `enabled` is still `true`, you missed it.
-5. ⚠️ **Leave the `StartMenu` SceneObject as shipped and keep `startMode = START_MENU`** (the prefab default — what humans should ship with). The StartMenu lives in the `SyncKit` prefab under `HiddenFromSceneView / EnableOnAwake / StartModeController` — NOT under `ColocatedWorld / EnableOnReady`; don't confuse it with `Examples`. It is disabled at edit time; `StartModeController` enables it at launch in `START_MENU` mode, so don't enable it by hand. At lens-launch the menu shows Multiplayer/Solo buttons; tapping Multiplayer triggers the colocation flow and then flips `EnableOnReady` on automatically. Customize visuals (title, icon, button styling) under `StartMenu`'s children. **Don't permanently switch `startMode` to `MULTIPLAYER`** just to skip the menu during development — that's a debug-only override that has known mock-preview failure modes (see §10 startMode pitfall) and ships a different code path than what your humans will see. If you need menu-less testing temporarily, the §10 pitfall has the workflow. See also `references/docs/start-menu-and-single-player.mdx`.
-6. **Project Settings → Platform Settings → Spectacles** so Connected Lens permissions are configured. **Also verify the project's `targetPlatform` is `Spectacles`, not `Snapchat`.** Projects scaffolded from the default "New Project" template are Snapchat-targeted (`fromTemplateName: Default`); SyncKit/InteractionKit packages preview fine on top while the Lens still *builds* for Snapchat. Start from the Spectacles template, or fix the `.esproj`: `targetPlatform: Spectacles` + `lensClientCompatibilities: [Spectacles]`. On an existing project, read these from the `.esproj` and reconcile before building — the router/builder don't auto-correct it.
-7. ⚠️ **Camera needs `Device Tracking` with `Tracking Mode: World`.** Without it, colocation fails at runtime with `Your main camera is currently missing a 'Device Tracking Component'`. On a fresh Specs template the camera ships with the component already configured; if you started from a blank scene, add `Device Tracking` to the Camera SceneObject and set `Tracking Mode` to `World`.
-8. Run `ls-clad:update-lens-packages` after install — bundled UIKit / InteractionKit can lag the Lens Studio TypeScript type defs, producing compile errors that cascade into shim hacks.
-9. **Singleplayer testing**: in the `StartMenu` Inspector, confirm `Single Player Type: Mocked Online (Automatic)` so your synchronization logic works with a single Preview panel during development. Manual mode requires you to write your own singleplayer fallback.
-10. **Local multi-user testing**: open multiple Preview panels via **Window → General → Preview** (agents: open visible panels with `PreviewPanelTool` `openPreview`, since hidden previews don't join the session, then pass each panel's exact title as `previewName` to every preview tool call for that participant). Each panel simulates a distinct user in the same session. The Session ID at the top of each Preview confirms they're joined to the same session. Click `Randomize Session ID` in the Connected Lens Module Inspector to reset all Previews to a fresh session. Set each Preview's input to the **Interactive** room (for example `Sunlit Room`), not a person video: a connected Lens shares a space. The Sync Kit samples ship this two-panel workspace.
-
-Deferred details: `references/docs/overview.mdx`, `references/docs/building-connected-lenses.mdx`, `references/docs/start-menu-and-single-player.mdx`.
-
-## §3 — Scene placement: `ColocatedWorld / EnableOnReady`
-
-All synced content goes under `SyncKit / ColocatedWorld [CONFIGURE_ME] / EnableOnReady`. Content placed elsewhere can render out of frame.
-
-```
-SyncKit/
-├── SessionController [CONFIGURE_ME]
-├── HiddenFromSceneView / EnableOnAwake / StartModeController / StartMenu  ← shown at launch by StartModeController
-└── ColocatedWorld [CONFIGURE_ME]      ← shared coordinate frame
-    └── EnableOnReady                  ← disabled until session ready
-        ├── Examples                   ← disable this manually
-        └── (your synced content)      ← put it here
-```
-
-- **`ColocatedWorld [CONFIGURE_ME]`** (shown as `ColocatedWorld` below) is the root of the shared colocated coordinate space. Transforms underneath are interpreted in the shared frame, so every user sees content in the same physical place.
-- **`EnableOnReady`** starts disabled at edit time. SyncKit flips it on after `SessionController.notifyOnReady` fires (and the StartMenu's `Enable on Singleplayer Nodes` list flips it on for singleplayer mode). Placing content here hides it during mapping / relocalization so users don't see half-initialized state.
-
-**Important warning** (from the SyncKit package release notes): if you place content elsewhere inside the `SyncKit` prefab and **revert the prefab** during a package update, your custom objects will be deleted. Keep custom content under `ColocatedWorld / EnableOnReady`.
-
-**For content the user should be near at session start** (shared HUD, intro panel): add `PositionInitializer` + `SyncTransform` to the shared root. `PositionInitializer` places the object in front of the first user (the mapper); `SyncTransform` syncs that placement to subsequent joiners. Keep `Trigger Only For First Player: true` (the default). See `references/docs/content-placement.mdx`.
-
-**Head-following / billboarded UI is still "content" for placement purposes.** If your UI is a HUD that orients to the local user (e.g., score panel that billboards to camera), the SceneObject's HIERARCHY placement determines WHEN it renders — independent of its transform-space behavior. UI parented at scene root renders at Lens launch, alongside the SyncKit `StartMenu`, producing a visual overlap. UI parented under `ColocatedWorld / EnableOnReady` stays hidden until session-ready, after the user has picked Solo/Multiplayer from the menu. The transform's runtime BEHAVIOR (head-following, camera-relative positioning) is a separate concern set by your script — it works the same regardless of where the SceneObject lives in the hierarchy. **Default placement: under `EnableOnReady`.** Place at scene root ONLY for UI that's meant to be visible BEFORE session-ready (e.g., custom lobby UI replacing the SyncKit StartMenu) — in which case disable the SyncKit StartMenu, don't double up.
-
-**`[CONFIGURE_ME]` is a naming convention, not a runtime gate.** The default SceneObjects `ColocatedWorld [CONFIGURE_ME]` and `SessionController [CONFIGURE_ME]` ship with `[CONFIGURE_ME]` in their names as UI hints to humans — the SceneObjects have Inspector properties (PositionInitializer offsets, LocatedAtComponent reference, Custom Location) worth customizing for production. Renaming is optional. Runtime behavior — including whether `EnableOnReady` fires at session-ready — is determined by the SetEnabledOnReady helper's `SessionController.notifyOnReady` subscription, NOT by the SceneObject name. Verifier agents or other tooling that flags `[CONFIGURE_ME]` in a name as a blocker are wrong; flag actual misconfigured properties instead.
-
-## §4 — Lifecycle
-
-Three readiness gates, in dependency order:
-
-1. **`SessionController.getInstance().notifyOnReady(cb)`** — session connected + user mapped / relocalized. SessionController APIs (`getLocalUserInfo`, `getUsers`, `isHost`, `getSession`, `getServerTimeInSeconds`) become callable here.
-2. **`syncEntity.notifyOnReady(cb)`** — that entity's Realtime Store is ready. Safe to read storage props, call `setPendingValue`, call `sendEvent`.
-3. **`instantiator.notifyOnReady(cb)`** — that Instantiator is ready. Safe to call `instantiate()`.
-
-**Safe before ready**: adding storage properties (`addStorageProperty`), subscribing to events (`onEventReceived.add`), pre-emptive `tryClaimOwnership` (queued until the store exists), `sendEvent` (queued — up to 100 events, sent in order when the entity's setup finishes). The SyncEntity constructor itself runs anytime. `requestOwnership` is NOT queued: before setup finishes it calls `onError` immediately.
-
-**Needs the gate**: reading `currentValue` (it may be `null` for the first user — use `currentOrPendingValue` inside callbacks), `setPendingValue`, `requestOwnership`, `Instantiator.instantiate`.
-
-**Decision rule:** what are you about to call? → wait on that gate. Chain them when both are needed: `SessionController.notifyOnReady → instantiator.notifyOnReady → instantiate(...)`.
-
-**Mode-asymmetry warning (mock-preview):** the *moment* `notifyOnReady` fires — and therefore the moment scripts under `ColocatedWorld / EnableOnReady` run their `onAwake` — differs dramatically between `startMode = MULTIPLAYER` (both panes ~simultaneously, ~1 s after Lens load) and `startMode = START_MENU` (only when *that* pane's user clicks the Multiplayer button, so panes can boot seconds apart and the second one joins an already-connected session). Event handlers wired in `onAwake` to `SessionController.onConnected` / `onHostUpdated` can silently miss firings that already happened on a peer. Pair every event subscription with a per-frame retry in `UpdateEvent` for any "I am authoritative now" transition. See §10 EnableOnReady-timing pitfall for the full recipe.
-
-Deep dive: `references/docs/lifecycle.mdx`.
-
-## §5 — Core API surface
-
-API names below are verbatim from `references/docs/`. If an API name isn't listed here or in a recipe, it likely doesn't exist — don't invent.
-
-**SessionController** (singleton). `getInstance()`, `notifyOnReady(cb)`, `getIsReady()`, `getLocalUserInfo()`, `getLocalUserName()`, `getLocalConnectionId()`, `getLocalUserId()`, `getUsers()`, `getUserByConnectionId(id)`, `getUsersByUserId(id)`, `getHostUserId()`, `getHostConnectionId()`, `getSession()`, `getServerTimeInSeconds()` (returns `number | null` — `null` until the session is created; callers gating round deadlines on a "server clock available" condition must null-check before reading; in mock-preview the value is per-pane local — see §10 server-time pitfall), `isSingleplayer()`, `getStartMode()`, `startWithStartMenu()` / `startMultiplayer()` (for `startMode = OFF`), `isHost()` (returns `boolean | null` — `null` until the pane has joined + host is elected; reliable on real hardware and in `START_MENU` Preview, but a `MULTIPLAYER`-mode single-pane refresh can confuse it — see §10; for *per-entity* authority prefer `syncEntity.doIOwnStore()` on a `claimOwnership: true` entity). Events: `onConnected` (fires when the local pane finishes connecting — the canonical "I + the already-connected externalUsers are now in `getUsers()`" signal; `onUserJoinedSession` does NOT fire for the local user, so use `onConnected` to seed your initial player tracking), `onUserJoinedSession` (fires for *subsequent remote* arrivals only — never for the local user; internally deduped by `connectionId`), `onHostUpdated` (fires when host election completes or re-elects; subscribe alongside `onConnected` for any logic gated on host status so you catch later re-elections), `onUserLeftSession`, `onRealtimeStoreUpdated`, `onConnectionFailed`. See `references/docs/session-controller.mdx`.
-
-**SyncEntity** — constructor:
-
-```typescript
-new SyncEntity(component, storagePropertySet?, claimOwnership?, persistence?, networkIdOptions?)
-```
-
-The 3rd argument is `claimOwnership: boolean` (NOT `autoSync`). Persistence values: `"Session"` (default — entity lives as long as any user is in session), `"Owner"` (auto-destroy when owner leaves), `"Persist"` (not supported on Specs), `"Ephemeral"` (not recommended).
-
-**Singleton manager entities — pass a custom `NetworkIdOptions` so every client agrees on the id.** When one entity must carry shared game state (current round, phase, score, drawer assignment) and every client must agree on which entity that is, pin its id. The default Object ID is the component's `uniqueIdentifier`, which only matches across clients for components authored in the scene; a manager added at runtime or spawned from a local (non-Instantiator) prefab gets a different id per device, and peers end up with two distinct entities that never sync. Pin the id explicitly:
-
-```typescript
-import {NetworkIdOptions} from "SyncKit.lspkg/Core/NetworkIdTools"
-import {NetworkIdType} from "SyncKit.lspkg/Core/NetworkIdType"
-
-const idOpts = new NetworkIdOptions(NetworkIdType.Custom, "MyGameEntity")
-this.syncEntity = new SyncEntity(this, propSet, /* claimOwnership */ true, "Session", idOpts)
-```
-
-Use this for any "there is only one of these per session" manager. For per-player or per-instance entities created via `Instantiator.instantiate(...)`, the InstantiationOptions `overrideNetworkId` field serves the same purpose.
-
-**Host gating — pick the primitive by scope** (full decision tree + mock-preview caveats in §10 "Host gating" pitfall):
-- **`syncEntity.doIOwnStore()` on a `claimOwnership: true` entity** → *per-entity* authority ("am I the writer for THIS entity's state?"); reliable in both mock-preview modes AND on real hardware; where ~90% of game-state writes belong.
-- **`SessionController.isHost() === true`** → *session-wide* authority, or when you have no SyncEntity yet (early init) or it's `claimOwnership: false`. Always compare with `=== true`, not a truthy check (return type is `boolean | null`).
-
-Methods: `notifyOnReady(cb)`, `addStorageProperty(prop)`, `requestOwnership(onSuccess, onError)`, `tryClaimOwnership(onSuccess, onError)`, `tryRevokeOwnership(onSuccess?, onError?)`, `doIOwnStore()`, `canIModifyStore()`, `isStoreOwned()`, `ownerInfo` (UserInfo), `onOwnerUpdated`, `sendEvent(name, data?, remoteOnly?)`, `onEventReceived.add(name, cb)`, `destroy()`, `destroyed`, `onDestroyed`/`onLocalDestroyed`/`onRemoteDestroyed`, `networkRoot` (NetworkRootInfo when instantiated, else null), `currentStore`, `isSetupFinished`.
-
-Static: `SyncEntity.getSyncEntityOnSceneObject(obj)`, `SyncEntity.getSyncEntityOnComponent(comp)`. See `references/docs/sync-entity.mdx`.
-
-**StorageProperty** — three families:
-
-- **Manual** (you call `setPendingValue`): `manualBool`, `manualInt`, `manualFloat`, `manualDouble`, `manualString`, `manualVec2`, `manualVec3`, `manualVec4`, `manualQuat`, `manualMat2/3/4`, all `*Array` variants. Plus `manual<T>(key, StorageTypes.T, initial, smoothing?)` for custom types.
-- **Auto** (poll + replicate via getter/setter): `autoBool` / `autoInt` / `autoFloat` / `autoVec3` / `autoVec4` / etc., plus `auto<T>(key, StorageTypes.T, getter, setter, smoothing?)`.
-- **Pre-bound auto helpers**: `forTextText(textComponent)` (bidirectional text sync), `forPosition(transform, propertyType)`, `forRotation(transform, propertyType)`, `forScale(transform, propertyType)`, `forTransform(transform, posType, rotType, scaleType)`, `forMeshVisualBaseColor(visual, clone?)`, `forMaterialProperty(material, key, type)`, `forMeshVisualProperty(visual, key, type, clone?)`.
-
-Read API: `currentValue` (server-synced — may be `null` for joiner inside `notifyOnReady`), `pendingValue` (local-only queued write), `currentOrPendingValue` (use this in `notifyOnReady` callbacks). Write: `setPendingValue(v)` (queued to server at LateUpdate), `setValueImmediate(currentStore, v)` (rare — only after `canIModifyStore()` check).
-
-Events: `onAnyChange(cb)`, `onLocalChange(cb)`, `onRemoteChange(cb)`, `onPendingValueChange(cb)`.
-
-Generic types use **`StorageTypes`**, not raw types: `StorageProperty<StorageTypes.string>`, NOT `StorageProperty<string>`.
-
-All `StorageTypes`: `bool`, `float`, `double`, `int`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `mat2`, `mat3`, `mat4`, all `*Array` variants, `packedTransform` (`vec4[]`, used by `forTransform`).
-
-`PropertyType` for transform sync: `Local` (parent-relative), `Location` (colocated-frame-relative — use for colocated content), `World` (Specs world origin — not recommended for colocated).
-
-Rate limit: `prop.sendsPerSecondLimit = N`. Smoothing: pass `{interpolationTarget: -0.25}` (or a `SnapshotBufferOptions`) as the factory's last argument, e.g. `StorageProperty.manualFloat("hp", 0, {interpolationTarget: -0.25})` — smoothing is fixed at construction (`setSmoothing` is private).
-
-See `references/docs/storage-properties.mdx`.
-
-**StoragePropertySet** — `new StoragePropertySet([prop1, prop2, ...])`; pass to SyncEntity constructor's 2nd argument to bulk-add.
-
-**Instantiator** — `notifyOnReady(cb)`, `isReady()`, `instantiate(prefab, options?, onSuccess?)`. `InstantiationOptions`: `claimOwnership`, `persistence`, `overrideNetworkId`, `localPosition` / `localRotation` / `localScale`, `worldPosition` / `worldRotation` / `worldScale`, `customDataStore` (a `GeneralDataStore` carrying identity / config payload), `onSuccess`, `onError`. Accepts either an `InstantiationOptions` instance or a plain object. Auto-instantiate mode (per-user spawn on join) is Inspector-configured on the Instantiator component. See `references/docs/prefab-instantiation.mdx`.
-
-**NetworkRootInfo** — fields on every instantiated prefab's root SceneObject. `instantiatedObject`, `locallyCreated`, `ownerInfo`, `dataStore` (the `customDataStore` passed to instantiate, if any), `onDestroyed` / `onLocalDestroyed` / `onRemoteDestroyed`. Methods: `getOwnerUserId()`, `getOwnerId()`, `isOwnedBy(connectionId)`, `isOwnedByUserInfo(user)`, `canIModifyStore()`, `doIOwnStore()`. Reachable from any SyncEntity in the prefab via `syncEntity.networkRoot`.
-
-**Networked events** (on SyncEntity): `sendEvent(name, data?, remoteOnly?)` + `onEventReceived.add(name, cb)` — **scoped to that one entity: a sender on entity A reaches only listeners on entity A (every pane), not other scripts/entities; for cross-script signals share one entity — see §6.7 `NetworkEventBus`**. `NetworkMessage` (the `cb` argument): `senderUserId`, `senderConnectionId`, `message`, `data`. Data must be JSON-serializable (primitives, vec2 / vec3 / vec4, quat, plain objects). Limits (`references/docs/payload-and-rate-limits.mdx`): **100 KB per message**, **350 messages per 5-second window per session**.
-
-**SyncTransform component** — Inspector-configured component that auto-syncs the SceneObject's transform. Settings: Network ID Type (Object ID / Custom), Sync Settings (None / Location / Local / World per axis), Sends Per Second (default 10), Use Smoothing (off by default) + Interpolation Target. Cannot change settings at runtime. See `references/docs/sync-transform.mdx`.
-
-**SyncMaterials component** — Inspector-configured per-property material sync (float, vec2, vec3, vec4). Auto-clone option for shared materials. See `references/docs/sync-materials.mdx`.
-
-**SyncRealtimeStore component** — minimal SyncEntity wrapper around a Realtime Store for raw key/value sync. See `references/docs/sync-realtime-store.mdx`.
-
-**Helper scripts** — `DisplayStorageProperty` (binds a Text component to a property by name, useful for scoreboards and debug overlays), `SetEnabledIfOwner` (toggles entire SceneObjects based on the owner's identity). See `references/docs/helper-scripts.mdx`.
-
-**InteractionKit component sync — not available in 4.0.** InteractionKit 4.0 has no `isSynced` flag, no `SyncInteractionManager`, no `Interactable.onSync*` events, and no `[OPTIONAL] Connected Lens` SceneObject in the `InteractionKit` prefab (Slider/ToggleButton/ScrollView/ContainerFrame are no longer IK components). Sync interaction state yourself: a `SyncEntity` + `StorageProperty` for state (e.g. slider value), or a networked event sent from the local `Interactable.onTriggerEnd` / `InteractableManipulation` callbacks. `references/docs/syncing-sik-components.mdx` describes the pre-4.0 behaviour.
-
-**UserInfo** — `userId` (Snapchat account; stable across devices for that account-in-that-lens), `connectionId` (device-session; unique per join; RealtimeStore ownership keys off this), `displayName` (Snapchat profile name). For Bitmoji: `session.getSnapchatUser(userInfo, cb)` returns a `SnapchatUser` with `displayName`, `userName`, `hasBitmoji`. Returns `null` in singleplayer / mocked mode — always null-check. See `references/docs/user-information.mdx`.
-
-## §6 — Inline recipes
-
-Each recipe is a complete, attachable TypeScript component. Same content is also a standalone file under `references/scripts/` for copy-paste.
+## §6 — Core recipes (design notes)
 
 ### §6.1 — Transform sync
 
-**Default: declarative `SyncTransform` component.** Use this for the common case of "one device drives the transform, others passively follow" — grabbable objects, NPC positions, projectiles, anything where you want sync to happen without writing code.
-
-Inspector setup (no code required):
-
-1. Add `SyncTransform` component to the SceneObject (the one whose transform you want synced).
-2. **Sync Settings**: Position = `Location`, Rotation = `Location`, Scale = `None` (most cases don't need scale sync). `Location` = colocated-frame-relative, the right choice for content under `ColocatedWorld`. `Local` = parent-relative (rarely needed). `World` = Specs world origin (not recommended for colocated builds).
-3. **Sends Per Second**: `10` is a good default. Lower to `5` for static-ish entities, raise to `20` for fast-moving projectiles.
-4. **Use Smoothing**: enable it (off by default). Peers see interpolated motion between updates.
-5. **Interpolation Target**: `-0.25` is the standard small backward-extrapolation buffer; tune if motion looks choppy or laggy.
-
-For grabbable / draggable objects with cooperative ownership transfer, use the **§7 `ManipulatablePiece.ts`** recipe — it composes `SyncTransform` + InteractionKit `InteractableManipulation` + handler-level ownership claim/revoke. Don't reinvent.
-
-Settings can't change at runtime — once `SyncTransform` initializes, it runs with its Inspector config. For runtime-controllable transform sync, see the manual variant below.
-
-#### Manual variant — drop down to storage properties ONLY when SyncTransform can't express what you need
-
-Use the manual code path BELOW only if one of these applies:
-- **Selective axes**: sync X only, ignore Y/Z (SyncTransform syncs whole position/rotation/scale per axis-group).
-- **Conditional sync**: only when a flag is true (e.g., only sync while the player is grabbing it).
-- **Runtime smoothing tweaks**: need to change `SnapshotBufferOptions` per entity or per-frame (SyncTransform's smoothing is Inspector-only).
-- **Animating a transform property alongside other game-state StorageProperties on the same SyncEntity**.
-
-**If your case isn't in that list, you want SyncTransform.**
-
-```typescript
-// Manual variant. See bullets above for when to actually use this.
-import {PropertyType} from "SyncKit.lspkg/Core/PropertyType"
-import {StorageProperty} from "SyncKit.lspkg/Core/StorageProperty"
-import {StoragePropertySet} from "SyncKit.lspkg/Core/StoragePropertySet"
-import {SyncEntity} from "SyncKit.lspkg/Core/SyncEntity"
-
-@component
-export class TransformSync extends BaseScriptComponent {
-  private readonly positionProp = StorageProperty.forPosition(this.getTransform(), PropertyType.Location)
-  private readonly rotationProp = StorageProperty.forRotation(this.getTransform(), PropertyType.Location)
-  private readonly syncEntity = new SyncEntity(this,
-    new StoragePropertySet([this.positionProp, this.rotationProp]),
-    true, "Session")
-}
-```
-
-Full file: `references/scripts/TransformSync.ts`. Tuning details: `references/docs/sync-transform.mdx`.
-
-### §6.2 — Name tag (per-player floating label)
-
-Two scripts. **Spawner** (one SceneObject in scene under `ColocatedWorld / EnableOnReady`, holding an `Instantiator` component with `NameTagPrefab` in its Prefabs array). **Controller** (on the prefab leaf).
-
-**Spawner Instantiator Inspector config — non-obvious requirement.** On the spawner's `Instantiator` component, set `Spawn As Children: true` AND wire `Spawn Under Parent` to the spawner SceneObject (or any SceneObject under `ColocatedWorld [CONFIGURE_ME]`). Wire both — the default `Spawn As Children: false` and a `true`-but-unwired `Spawn Under Parent` each throw a distinct error. Full failure mode and error strings in §10 (LocatedAtComponent pitfall).
-
-**Prefab requirements**: Text component wired to `userNameText` @input; `SyncTransform` (Sync Settings: Position = Location, Rotation = Location) — this provides the SyncEntity the controller shares (avoids the two-SyncEntities-on-one-SceneObject anti-pattern); this controller. **Location-mode SyncTransform requires the spawner's Instantiator to parent spawns into the ColocatedWorld subtree — see the Spawner Instantiator Inspector config note above.**
-
-**Design choice — read prefab data, don't sync it.** The name + team color are one-shot prefab data: set once at spawn by the owning device, replicated to all peers as part of NetworkRootInfo. The controller reads both from `networkRoot.dataStore` (name) and `networkRoot.ownerInfo` (color), so no StorageProperty sync is involved for name/color. This avoids the auto-property thrashing pitfall — `StorageProperty.forTextText` / `autoVec4` on the *shared, unowned* SyncEntity from `SyncTransform` (constructed with `claimOwnership:false`) causes every device's auto-poll to broadcast, last-write-wins clobbers the spawner's value. See §10 for the correct `forTextText` pattern when you DO need mutable synced text.
-
-Spawner — runs on **every device** after the chained `SessionController.notifyOnReady → instantiator.notifyOnReady`. Cascades through identity sources to pick the best available name (Lens Studio Preview panes can return empty `displayName` when no Snapchatter identity is set), then bakes it into the customDataStore:
-
-```typescript
-const local = session.getLocalUserInfo()
-const resolvedName =
-  local.displayName ||
-  local.userId ||
-  session.getLocalUserName() ||
-  "Unknown User"
-
-const data = GeneralDataStore.create()
-data.putString("displayName", resolvedName)
-data.putString("connectionId", local.connectionId || "")
-data.putString("userId", local.userId || "")
-
-this.instantiator.instantiate(this.nameTagPrefab, {
-  claimOwnership: true,
-  persistence: "Owner",                    // auto-destroy on disconnect
-  customDataStore: data,                   // displayName / connectionId / userId
-  overrideNetworkId: local.connectionId + "_nameTag",   // stable across reconnects
-})
-```
-
-Controller — **share SyncTransform's SyncEntity** for `notifyOnReady` (so we wait until the network root is wired before reading its data), defer the lookup to `OnStartEvent`, and on ready: set the Text from `networkRoot.dataStore` and compute the team color deterministically from the sorted-by-connectionId position of `networkRoot.ownerInfo`:
-
-```typescript
-private syncEntity: SyncEntity
-
-onAwake() {
-  this.createEvent("OnStartEvent").bind(() => this.init())
-}
-
-private init() {
-  this.syncEntity = SyncEntity.getSyncEntityOnSceneObject(this.sceneObject)
-  this.syncEntity.notifyOnReady(() => this.onReady())
-}
-
-private onReady() {
-  const root = this.syncEntity.networkRoot
-  if (!root) return
-
-  // Name from prefab customDataStore — one-shot, no sync race.
-  this.userNameText.text =
-    root.dataStore?.getString("displayName") || "Unknown User"
-
-  // Team color from owner's connectionId, sorted index globally consistent.
-  const ownerConn = root.ownerInfo?.connectionId
-    || root.dataStore?.getString("connectionId") || ""
-  const sorted = SessionController.getInstance().getUsers()
-    .slice().sort((a, b) => a.connectionId.localeCompare(b.connectionId))
-  const ownerIndex = sorted.findIndex(u => u.connectionId === ownerConn)
-  const team = ownerIndex % 2 === 0 ? "red" : "blue"
-  this.userNameText.textFill.color = team === "red" ? RED : BLUE
-
-  // Local-only: head-follow + tell Scoreboard which team THIS pane is on.
-  if (root.locallyCreated) {
-    this.createEvent("UpdateEvent").bind(() => this.followCamera())
-    Scoreboard.instance?.setLocalTeam(team)
-  }
-}
-```
-
-**Sync verification**: every device sees the same `dataStore.getString("displayName")` value (set once by the spawner, replicated as part of prefab instantiation). Every device computes the same team color from the same sorted **connection set** (built via a `presence` handshake so late joiners converge; `getUsers()` sorted by `connectionId` works too) against the same `ownerInfo.connectionId`. No StorageProperty round-trip, no thrash.
-
-Full files: `references/scripts/NameTagSpawner.ts` + `references/scripts/NameTagController.ts`. **Caveat**: parity-based team assignment is still fragile under player *churn* (leaves/rejoins) — see §10. Team = the owner's index in a sorted set of connections; it recomputes as peers arrive, so the first joiner's tag (initially alone → index 0) gets corrected once the peer joins. The recipe builds that set via a `presence` networked-event handshake so late / staggered joiners reliably discover each other (`sendEvent` doesn't replay history — §6.7); `getUsers()` sorted by `connectionId` is equally valid now that it reports the live count. **Caveat**: this recipe intentionally avoids `forTextText` / `autoVec4` on the shared SyncEntity — those properties poll & broadcast from every device, and an unowned shared entity has no single writer. If you DO need mutable post-spawn text, use the ownership-claimed pattern in §10 and `Examples/StorageProperty/TextStoragePropertyExample.ts`.
-
-### §6.3 — Host-only spawn (e.g., coins, level layout)
-
-**What "host" means**: `SessionController.isHost()` returns `true` for exactly one user per session (typically the first joiner who completed mapping). Consistent across all devices. Use when exactly one user should run a privileged action: initial layout, spawning shared props, arbitrating turns, seeding game state.
-
-```typescript
-this.instantiator.notifyOnReady(() => {
-  // `=== true` (not truthy) — isHost() returns boolean | null;
-  // null during the race window before host is determined.
-  if (SessionController.getInstance().isHost() !== true) return
-  for (let i = 0; i < N; i++) {
-    this.instantiator.instantiate(this.prefab, {
-      claimOwnership: true,
-      persistence: "Session",
-      worldPosition: randomPos(),
-    })
-  }
-})
-```
-
-Full file: `references/scripts/HostOnlySpawner.ts`.
-
-**Composing with cooperative grab (Instantiator + ManipulatablePiece)**: if the spawned prefab is meant to be grabbed and moved by users, the **prefab asset itself** must include all InteractionKit interaction components — `Interactable`, `InteractableManipulation`, plus `ManipulatablePiece` (or your own derived controller) — alongside the `SyncTransform`. Attaching those scripts to a sibling scene object you build separately won't work: Instantiator only replicates the prefab's components to peer devices, so spawned instances on other clients will have RenderMeshVisual + SyncTransform but no interaction layer, and even the host's local instance only "works" because the controller happens to sit beside it locally. Build the BlockPrefab / DraggablePrefab once, with the full ManipulatablePiece prefab requirement list (see the §7 ManipulatablePiece recipe), and reference it from the Instantiator's Prefabs array. Distinguish active vs decorative variants by passing `customDataStore.role` at instantiate time and reading it on the prefab's controller in `notifyOnReady`. **Common gotchas that block this composition** — see §10: collider shape must match the visual mesh; never use `setCanTranslate(false)` to gate grab (it blocks InteractionKit's Idle→Active state machine); for turn-based or per-player restriction, toggle `Interactable.enabled` per frame, not `setCanTranslate`.
-
-### §6.4 — Per-player spawn (each device gets its own)
-
-Every device runs `instantiate()` once after the chained readiness. Components inside the spawned prefab gate per-player vs observer logic with `doIOwnStore()`.
-
-```typescript
-SessionController.getInstance().notifyOnReady(() => {
-  this.instantiator.notifyOnReady(() => {
-    if (this.hasInstantiated) return
-    this.hasInstantiated = true
-    this.instantiator.instantiate(this.prefab, {
-      claimOwnership: true,
-      persistence: "Owner",
-    })
-  })
-})
-```
-
-Full file: `references/scripts/PerPlayerSpawner.ts`.
-
-### §6.5 — Scoreboard (host-arbitrated two-team)
-
-One SyncEntity, two `manualInt` props, `claimOwnership: true` (first joiner becomes the writer). Any device can call `addScore(team, n)`. Owner applies directly; non-owners route through `sendEvent` to the owner. `onAnyChange` repaints text on every device including the writer.
-
-```typescript
-const RED = new vec4(1.0, 0.35, 0.35, 1)
-const BLUE = new vec4(0.3, 0.55, 1.0, 1)
-
-private readonly redScoreProp = StorageProperty.manualInt("redScore", 0)
-private readonly blueScoreProp = StorageProperty.manualInt("blueScore", 0)
-private readonly syncEntity = new SyncEntity(this,
-  new StoragePropertySet([this.redScoreProp, this.blueScoreProp]),
-  true, "Session")
-
-onAwake(): void {
-  if (this.redText) this.redText.textFill.color = RED
-  if (this.blueText) this.blueText.textFill.color = BLUE
-  // ... event subscriptions ...
-}
-
-public addScore(team: string, delta: number): void {
-  if (this.syncEntity.doIOwnStore()) {
-    this.applyAddScore(team, delta)
-  } else {
-    this.syncEntity.sendEvent("addPoint", {team, delta})
-  }
-}
-// Owner-only handler — note `msg: {data?: unknown}` to match the
-// SyncEntity callback's NetworkMessage<unknown> contract, then cast
-// inside after runtime validation:
-this.syncEntity.onEventReceived.add("addPoint", (msg: {data?: unknown}) => {
-  if (!this.syncEntity.doIOwnStore()) return
-  const data = msg.data as {team: string; delta: number} | undefined
-  if (!data || typeof data.team !== "string") return
-  this.applyAddScore(data.team, data.delta ?? 1)
-})
-this.redScoreProp.onAnyChange.add(v => this.redText.text = "Red: " + v)
-```
-
-Full file: `references/scripts/Scoreboard.ts`.
-
-### §6.6 — Collectible (claim-and-destroy pickup)
-
-On pinch, `tryClaimOwnership` serializes destruction through one device — simultaneous claims, only the first succeeds. The losing claim's callback never fires, so destroy runs exactly once.
-
-```typescript
-private readonly syncEntity = new SyncEntity(this, null, false)
-
-onAwake(): void {
-  this.syncEntity.notifyOnReady(() => {
-    this.interactable.onTriggerStart.add(() => this.onLocalPinch())
-  })
-}
-
-private onLocalPinch(): void {
-  this.syncEntity.tryClaimOwnership(() => {
-    Scoreboard.instance?.addScore(myTeam, 1)
-    const delay = this.createEvent("DelayedCallbackEvent")
-    delay.bind(() => this.syncEntity.destroy())
-    delay.reset(0.1)            // let the score event land first
-  })
-}
-```
-
-**Prefab requirements**: RenderMeshVisual, InteractionKit `Interactable`, `Physics.ColliderComponent` (Box or Sphere — REQUIRED for the pinch raycast; without it `onTriggerStart` never fires), this script.
-
-**Do NOT add `SyncTransform` to the collectible prefab.** The spawner's `worldPosition` already replicates the spawn position, and collectibles don't move after spawn. Adding `SyncTransform` puts a second SyncEntity on the same SceneObject, which conflicts with this script's SyncEntity and silently breaks `tryClaimOwnership`.
-
-Full file: `references/scripts/Collectible.ts`.
-
-### §6.7 — Networked events / RPC
-
-**Before reaching for `sendEvent`, check whether what you're broadcasting is *state* or *signal* — see the §8 StorageProperty-vs-sendEvent decision table.** Durable "the world looks like X right now" (positions, scores, game-state strings, UI toggles) is **state** → `StorageProperty` (§6.5 Scoreboard is the canonical pattern). `sendEvent` is for one-shot **signals** with no persistent meaning a second later (SFX cues, particle bursts, gesture reactions, damage routing). `sendEvent` in a loop or on a timer is the smell — switch to StorageProperty. See the §10 pitfall *"Prefer `StorageProperty.manualString` over `sendEvent`"* for the empirical 1024-byte cap on `sendEvent` data that catches loop-style usage.
-
-`syncEntity.sendEvent(name, data?, remoteOnly?)` + `syncEntity.onEventReceived.add(name, cb)`. The callback receives a `NetworkMessage` with `senderConnectionId`, `senderUserId`, `message` (event name), and `data` (payload).
-
-**Events are scoped to ONE SyncEntity** (matched by its network id). A `sendEvent` on entity A is delivered only to `onEventReceived` listeners on entity A — the *same* entity, on every pane. It is NOT received by other SyncEntities or other scripts, and it is NOT a global by-name bus. So "broadcast" means "every pane's copy of *this* entity fires," not "every listener everywhere with this event name." **To signal between different scripts/entities** — e.g. a bullet manager telling a target cube it was hit — route through ONE shared entity (`NetworkEventBus`, this section's recipe) or send on the entity the receiver already listens to. And per the state-vs-signal rule above: durable state (a destroyed cube, a claimed slot) belongs in a `StorageProperty` the receiver watches, not a one-shot event — late joiners don't replay events.
-
-Use for one-shot signals: SFX cues, particle bursts, "high five" gesture reactions, damage events. Payload must be JSON-serializable (rate/size limits in §10).
-
-**Targeting idioms** (both supported by the same primitive):
-
-- **Broadcast** (default): `sendEvent("highFive")` — every device's listener **on this same SyncEntity** fires (including self, **synchronously** — see the self-delivery callout below). A listener on a *different* entity hears nothing (same scoping rule as above — not a global bus).
-- **Remote-only**: `sendEvent("damage", payload, true)` — every device except self fires the listener.
-- **Targeted**: include `target: connectionId` in the payload and have listeners filter `data.target === SessionController.getInstance().getLocalConnectionId()`. Used for damage routing, "kick from team", per-player notifications.
-
-**⚠️ `sendEvent` self-delivery is synchronous and re-entrant.** A default broadcast (no `onlySendRemote`) fires this entity's *local* `onEventReceived(name)` listeners **in the same call stack** — `SyncEntity.sendEvent → messaging.sendMessage → _dispatchMessageEvents` runs the local handlers before `sendEvent` returns. Only *remote* peers are delivered async via the session. Consequence: **calling `sendEvent(name, …)` from inside the `onEventReceived(name, …)` handler for the same event re-enters immediately and stack-overflows** — `RangeError: Maximum call stack size exceeded` — unless a terminating guard short-circuits the synchronous self-echo. This is the #1 cause of a presence/announce handshake crashing on session start. **Safe re-broadcast (the late-joiner announce pattern):** add your own id to the dedup `Set` *before* the first broadcast, and `return` early when the received id is already in the Set — so your own synchronous echo dedups out instead of recursing. (Or re-announce with `onlySendRemote=true` so it never re-enters your local handler.) See `references/scripts/TurnTakingGame.ts` (`onReady` adds self → broadcasts; `onPresenceReceived` dedup-guards → re-broadcasts) for the reference ordering.
-
-Full file: `references/scripts/NetworkEventBus.ts`. Deep dive: `references/docs/networked-events.mdx`.
-
-## §7 — Composite & extended recipes
-
-Each recipe is a complete file under `references/scripts/` — they're too long or too specialized to inline. Organized by pattern category, not by alphabet — find your shape, then open the file.
-
-**Spawning & lifecycle.** When each player needs a visible body that follows their own head and other players see it move, use `PlayerAvatarSpawner.ts` + `PlayerAvatarController.ts` — the owner runs an `UpdateEvent` lerping toward `WorldCameraFinderProvider`, peers receive position via `SyncTransform`. For short-lived per-event objects (laser-pointer dots, gunshot puffs, ping markers, reaction emojis) use `TransientSpawner.ts` + `TransientController.ts` — the owner drives a fade and calls `syncEntity.destroy()`, `persistence: "Owner"` cleans up if the user disconnects mid-fade. For on-demand spawn of objects that should OUTLIVE the spawning device's disconnect (dispenser bins handing out game pieces, dropped pickups, placed turrets, inventory items meant to stay in the world) use `PersistentSpawner.ts` — same shape as TransientSpawner but `persistence: "Session"`, with an optional per-spawn `customDataStore` config (one-shot prefab data — color index, prefab variant, initial state) read by the prefab's controller in `notifyOnReady`. **Pick by lifetime, not by triggering source:** "Owner" = "disappear when I leave"; "Session" = "stay in the world until destroyed or session ends." For a richer name-tag pattern with status / availability / ping-pip props bundled in a `StoragePropertySet`, see `MultiStatePlayerLabel.ts` — pair with `NameTagSpawner.ts` to instantiate it.
-
-**Shared state & coordination.** For turn-taking games (tic-tac-toe shape), `TurnTakingGame.ts` serializes the grid as a single `manualString`, assigns X/O via a `presence`-event handshake at `notifyOnReady` (so late / staggered joiners discover each other and roles recompute as peers arrive — see §6.7; `getUsers()` sorted by `connectionId` also works), uses `sendEvent("restart")` for flow control (there is no explicit start event — the game implicitly starts when X makes the first move), and keeps per-symbol `manualInt` scores — win detection runs in `onAnyChange`. **It renders turn/winner/score TEXT only — it does NOT draw the X/O marks on the board cells** (it's a controller). To show the board, extend it with an `@input cellTexts: Text[]` (one per cell) and set `cellTexts[i].text` from `grid[i]` inside `onGridChanged`; otherwise the grid syncs perfectly across panes but the board looks empty — a common "sync is broken" false alarm. **When to use `TurnTakingGame`'s internal scores vs `Scoreboard.ts`:** `TurnTakingGame.xScore` / `oScore` track symbol-based wins (X vs O) inside the same SyncEntity as the grid — use these for symbol-vs-symbol games. `Scoreboard.ts` is a standalone two-team board (red / blue) consumed by `Collectible.ts` and other team-based patterns. Pick one model per Lens; mixing both leaves two divergent score sources. For UIKit controls (sliders, text inputs, button labels) shared across all users with no ownership arbitration, `UIKitSharedControls.ts` uses `GeneralDataStore` directly with first-vs-joining seeding and echo-prevention counter guards. For per-connection broadcasts (each user publishes their own slice — hand poses, cursor positions — keyed by `connectionId`) use `HandSyncBroadcast.ts` and filter self-echoes via `updateInfo.updaterInfo.connectionId`; late joiners must call `readAll(suffix)` once on join to pick up existing slices. For countdowns that don't drift across devices, `SyncedTimer.ts` stores `endsAtServerSeconds` on a single owned SyncEntity; the owner computes remaining time locally from `SessionController.getServerTimeInSeconds()`, then broadcasts it via a rate-limited `broadcastRemaining` manualFloat. Non-owners read the broadcast value directly — this keeps the displayed remaining consistent across Lens Studio Preview panes, where `getServerTimeInSeconds()` falls back to each pane's local clock and the naive recompute would drift (see §10 server-time pitfall). For host-arbitrated turn rotation that needs to handle late joiners, subscribe to `SessionController.onUserJoinedSession` and append the new connectionId to the player list — never freeze it at startup (see §10 player-list pitfall).
-
-**Peer-to-peer events.** When the original sender needs to know whether the target acknowledged ("are you there?", "join my team?", "wave back"), use `PingResponse.ts` — dual-event handshake: send `ping_request` with `target: connectionId`, target filters on `data.target === localConnectionId` and replies with `ping_response` filtered back by `NetworkMessage.senderConnectionId`. For one-way targeted messages (damage routing, notifications), use the broadcast-with-target-filter idiom from `NetworkEventBus.ts` directly.
-
-**Player identity & coloring.** `PlayerColorAssigner.ts` hashes `connectionId` modulo a fixed palette — stable per-player coloring with no coordination needed. `TeamPalette.ts` is for slot-indexed coloring when you've already decided team assignment (sorted-userId slot, host-assigned, etc.). `BitmojiLookup.ts` wraps `session.getSnapchatUser(userInfo, cb)` — returns null in singleplayer / mocked mode.
-
-**Manipulation & material.** `ManipulatablePiece.ts` is a movable game piece: SyncTransform replicates position, InteractionKit `InteractableManipulation` handles the drag, and ownership is gated **at the handler level** (`onManipulationStart` calls `requestOwnership`, `onManipulationEnd` calls `tryRevokeOwnership`) — `setCanTranslate` stays `true` forever, never used as a disable knob. Calling `setCanTranslate(false)` blocks InteractionKit's Idle→Active transition and cooperative grab can't bootstrap — full failure mode in §10 "setCanTranslate(false) blocks InteractionKit's Idle→Active". For per-player or per-turn gating (e.g. only the current-turn player can grab), toggle the sibling `Interactable.enabled` per frame. `SnapToSlotPiece.ts` extends `ManipulatablePiece` with slot-locking semantics — for draggable pieces that should lock into one of N discrete target slots on release (Lego-like building, jigsaw puzzles, Sokoban-style placement, inventory grid). Adds a `slotIndex` `manualInt` StorageProperty (-1 = free, ≥0 = placed), a release-time snap search via caller-supplied `findNearestTarget` callback, per-frame `Interactable.enabled = !isPlaced` gate so placed pieces can't be re-grabbed, and an owner-gated hover preview hook (override `updateHoverPreview()` for visual feedback during drag — MUST stay owner-only; see §10 "Local UX cues must be doIOwnStore-gated"). The recipe's key insight: it uses the discrete `slotIndex` StorageProperty as the **authoritative position source** rather than relying on SyncTransform alone — every device locally moves the piece to the slot's world position when `slotIndex` changes (via `onAnyChange`), bypassing the SyncTransform-vs-ownership-handoff race at commit time. See §10 "Slot-anchored position bypasses the SyncTransform race at snap commit." `MaterialColorSync.ts` syncs a `RenderMeshVisual`'s base color via `StorageProperty.forMeshVisualBaseColor` — owner writes the color, peers' setter applies it automatically; pass `clone: true` if multiple SceneObjects share the same source material.
-
-**Helpers as building blocks.** `SetEnabledIfOwner` (from `references/docs/helper-scripts.mdx`) toggles whole SceneObjects based on ownership — useful for showing owner-only edit affordances on a `MultiStatePlayerLabel`. `DisplayStorageProperty` binds a property's value to a Text component without custom binding code — drop-in replacement for the `onAnyChange` repaint pattern in `Scoreboard.ts`.
+Default to the package's declarative transform-sync component on the object:
+position and rotation in Location (colocated-frame) space, scale off, smoothing
+on. Its settings are fixed at runtime. Use transform storage properties only for selective axes, conditional sync, runtime-tuned smoothing,
+or a transform that must share an entity with other game state. For grabbable
+objects follow the grabbable-piece notes in §7.
+
+### §6.2 — Name tag
+
+One spawner under `EnableOnReady` with an Instantiator configured per §2 rule 6;
+each device spawns its own tag. **Bake one-shot data into the spawn's custom
+data store, don't sync it:** the controller reads the name from the network
+root's data store and derives team color from the owner's connection id. Auto
+properties on a shared, unowned entity broadcast from every device and
+last-write-wins thrashes (§10). Resolve the display name through a fallback chain;
+Preview panes can return an empty display name.
+
+### §6.3 — Host-only spawn
+
+Use when exactly one device seeds shared state (coins, level layout, turn
+arbiter). Seed **once per session** from the spawner's own claim-on-create
+entity, with a "seeded" flag in its store: its owner is unique and is
+re-claimed when it leaves, and the flag stops a new owner re-spawning
+collected items. Don't gate seeding on the host at ready — the host can still be
+unknown then. Spawn shared items unowned so any device's destroy deletes them
+for everyone, and give each spawner its own id prefix. If spawned prefabs must be grabbable, the **prefab asset itself**
+carries every interaction component plus the piece controller and transform
+sync; the Instantiator replicates only the prefab's components, so scripts on a
+separately built sibling never reach peers. Distinguish variants with a role in
+the custom data store, read in the prefab's ready callback.
+
+### §6.4 — Per-player spawn
+
+Every device instantiates its own object **once per session**, claiming
+ownership with owner-scoped persistence: on the first join, after a return
+(a leave deletes owner-scoped content), and in another session. Reset the
+spawned flag on the session-left event and spawn again once the Instantiator
+reports ready — ready callbacks don't re-run on a return. Claiming at spawn owns
+only the prefab's **root** store; leaf entities inside it (including the
+transform-sync component's, which starts unowned) are not owned by the spawner.
+Split player-vs-observer logic on the network root's locally-created flag; when
+the object needs a live, transferable owner, give its controller its own
+claim-on-create entity.
+
+### §6.5 — Scoreboard
+
+One owned entity holds the scores. The owner writes directly; non-owners route
+deltas to the owner through an event; every device repaints from the property
+change callback, including the writer.
+
+### §6.6 — Collectible
+
+Serialize destruction through a competitive ownership claim: only the first
+claim succeeds, so destroy runs once. Send the score update first, then delay the
+destroy briefly so that update lands before the entity disappears. A collectible needs no transform sync: the spawn pose is applied on every
+device and it never moves. Put the script on the prefab's top object and spawn
+it unowned so its destroy deletes the item for everyone.
+
+### §6.7 — Networked events
+
+**Decide state vs signal first (§8).** Durable "the world looks like X now"
+belongs in a storage property; events are for one-shot signals (SFX, bursts,
+gesture reactions, damage routing). An event sent on a timer or in a loop is
+the smell.
+
+- **Events are scoped to one entity.** A send on entity A reaches only listeners
+  on entity A, on every pane. It is not a global bus. To signal between scripts,
+  share one entity (an event bus) or send on the entity the receiver
+  listens to.
+- **Targeting:** broadcast (includes self), remote-only, or include a target
+  connection id in the payload and filter on receive. For acknowledged requests
+  use a dual-event handshake (request + acknowledgement).
+- **Self-delivery is synchronous and re-entrant.** Re-sending the same event from
+  its own handler recurses into a stack overflow. In a presence/announce
+  handshake, add your own id to the dedup set before the first broadcast and
+  return early on known ids, or re-announce remote-only.
+- Late joiners never receive past events (§10).
+
+## §7 — Composite recipes
+
+- **Pick spawn persistence by lifetime, not trigger.** Owner-scoped = disappears
+  when its owner leaves (avatars, transients, tags); session-scoped = stays until
+  destroyed or the session ends (dispensed pieces, dropped pickups).
+- **Turn-taking:** serialize the grid in one string
+  property, assign roles through a presence handshake, and keep per-symbol
+  scores. Render every cell from the grid, or the board looks empty while sync
+  works. Keep one score source, never two.
+- **Unowned shared state** (sliders, per-user slices): use a raw realtime store with first-vs-joiner seeding
+  and echo guards; late joiners read existing slices once on join.
+- **Countdowns:** store the end time on one owned entity; the owner broadcasts
+  remaining time at a throttled rate and non-owners display that value
+  (§10 server-time).
+- **Turn rotation with late joiners:** append new connection ids on join; never
+  freeze the list at startup and never re-sort mid-game.
+- **Per-player data that survives a rejoin** (score, stats, inventory): key it on
+  the account `userId`, not the connection id — a returning device has a new
+  connection id but the same `userId`. One claim-on-create, session-scoped entity
+  holds the map; devices send "add to mine" events and the owner applies them to
+  the sender's user id taken from the message, never the payload. Keying on the
+  connection id works only if the game records the old id before the leave and
+  moves the data on return (a reclaim event the owner validates).
+- **Grabbable pieces:** gate ownership in the manipulation start/end handlers
+  and leave translation enabled; per-turn
+  gating toggles `Interactable.enabled` each frame (§10). A snap-to-slot piece
+  adds a slot-index property as the authoritative final position and owner-only
+  hover previews.
 
 ## §8 — Decision tables
 
-**SyncEntity vs RealtimeStore:**
+**SyncEntity storage properties vs raw realtime store**
 
-| Use case | SyncEntity (StorageProperty) | RealtimeStore (GeneralDataStore) |
+| Use case | Storage property on an entity | Raw realtime store |
 |---|---|---|
-| Owned authoritative state (scores, turn order, game grid) | ✅ | clunky |
-| Free-for-all unowned shared state (UI sliders, per-user hand poses) | clunky | ✅ |
-| Per-user data keyed by `connectionId` | clunky | ✅ |
-| Typed accessors (int, float, string, bool, vec, quat) | ✅ | manual `putString` / `putFloat` |
-| Ownership semantics (turn-taking, pickups) | ✅ | ✘ |
+| Owned authoritative state (scores, turn order, grid) | yes | clunky |
+| Free-for-all unowned state (shared sliders) | clunky | yes |
+| Per-user slices keyed by connection id | clunky | yes |
+| Ownership semantics (turns, pickups) | yes | no |
 
-**Transform sync — which mechanism?**
+**Transform sync mechanism**
 
-| Use case | SyncTransform component | `StorageProperty.forPosition` / `forRotation` | `manualVec3` / `manualQuat` |
+| Use case | Transform-sync component | Transform storage properties | Manual vector properties |
 |---|---|---|---|
-| One device drives, others passively follow | ✅ **canonical** | ✘ over-engineered | ✘ over-engineered |
-| Grabbable / draggable with ownership transfer | ✅ + §7 ManipulatablePiece | ✘ | ✘ |
-| Selective axes (sync X only, not Y/Z) | ✘ no per-axis config | ✅ | ✅ |
-| Conditional sync (only when flag is true) | ✘ | ✅ | ✅ |
-| Many entities, position-only, host-authoritative simulation | ✘ per-entity overhead | ✘ | ✅ as single broadcast snapshot — see §10 data-shape ladder |
-| Runtime tweakable sync rate / smoothing | ✘ Inspector-only | partial — `sendsPerSecondLimit` is runtime-settable | ✅ |
+| One device drives, others follow | **default** | no | no |
+| Grabbable with ownership transfer | yes + ownership gating (§7) | no | no |
+| Selective axes or conditional sync | no | yes | yes |
+| Many host-simulated entities, position only | no | no | one throttled snapshot (§10 data shape) |
 
-**Rule of thumb**: start with SyncTransform. If your case isn't in the right two columns, you want SyncTransform — even when it feels like you "need" more control.
+**Storage property vs event**
 
-**StorageProperty vs sendEvent (broadcasting to peers):**
-
-| Use case | StorageProperty | sendEvent |
+| Use case | Storage property | Event |
 |---|---|---|
-| Continuous state (positions, scores, game grid, UI toggles) | ✅ | wrong tool |
-| Late-joiner sees current condition | ✅ replicates | ✘ no replay |
-| One-shot signal (SFX cue, particle burst, gesture reaction) | clunky | ✅ |
-| Targeted message (damage to one player, ping reply) | clunky | ✅ + filter target |
-| Per-frame entity snapshot (10Hz position broadcast) | ✅ + `sendsPerSecondLimit` | ✘ 1024B cap |
-| Payload > ~1KB | ✅ (~100KB cap) | ✘ silently dropped |
+| Continuous state (positions, scores, toggles) | yes | wrong tool |
+| Late joiner must see current condition | yes | never replayed |
+| One-shot signal | clunky | yes |
+| Targeted message | clunky | yes + target filter |
+| Payload beyond a small message | yes | dropped silently |
 
-**Ownership APIs:**
+**Authority gate**
 
-| Scenario | API |
+| Scenario | Gate |
 |---|---|
-| First joiner claims at construction | `claimOwnership: true` in SyncEntity constructor |
-| Cooperative handoff (another player lets me move their piece) | `requestOwnership(onSuccess, onError)` |
-| Competitive grab (first to pick up wins) | `tryClaimOwnership(onSuccess, onError)` |
-| Release | `tryRevokeOwnership(onSuccess?, onError?)` |
-| Privileged session-wide action | `SessionController.isHost() === true` |
-| "Did I spawn this entity?" | `syncEntity.networkRoot.locallyCreated` |
-| "Can I write to this entity's storage right now?" | `syncEntity.doIOwnStore()` / `canIModifyStore()` |
-| "Am I the device actively driving / interacting with this entity (e.g. should I run local UX cues — halo, drag preview, snap-target highlight — for it)?" | `syncEntity.doIOwnStore()` (same call, broader semantic — see §10 "Local UX cues must be doIOwnStore-gated") |
+| Per-entity writes (~90% of game state) | that entity's own-store check on a claim-on-create entity |
+| Session-wide action, or no claimed entity yet | `isHost() === true` (it returns `null` before election) |
+| Cooperative handoff | request ownership |
+| Competitive grab (first wins) | try-claim ownership |
+| Local UX cues for a dragged piece | the dragged entity's own-store check |
+| "Did I spawn this?" | the network root's locally-created flag |
 
-**Picking the gate for an *interactive* object — and the anti-pattern that broke a real Lens:**
-- **Host-only, session-wide content → `isHost()`.** One host spawns the shared world (a coin-hunter host generating all 50 coins), seeds the layout, arbitrates turns; peers don't each spawn it. Canonical recipe: §6.3 / `HostOnlySpawner.ts`. (Choosing `isHost()` vs `doIOwnStore()` for *writes / authority* is covered by §10's "Host gating" pitfall.)
-- **An object each player controls (their own draggable pouch / paddle / cursor / piece) → that object IS the owned entity.** Per-player-spawn it (§6.4) with `claimOwnership: true` (or give it a `claimOwnership: true` SyncEntity), and gate its `Interactable.enabled` (and its writes) on **its own** `doIOwnStore()`.
-- **Anti-pattern — never gate object A's interactivity on object B's claimed ownership.** A real failure this skill now guards against: a player's slingshot was made draggable based on whether they'd claimed a *separate* tower, routed through name-matching + a mirrored `ownerConn` StorageProperty — a chain of indirections that each broke independently (wrong-instance lookups, dropped / late StorageProperty, phase coupling). Make the controlled object **be** the owned entity and gate it on its own ownership, not another object's.
+**Gate an interactive object on its own ownership.** Host-only content uses the
+host gate; an object each player controls gates its interactivity on its own spawn (the
+network root's locally-created flag) or on its controller's own claim-on-create
+entity (§6.4). Never
+gate object A's interactivity on object B's ownership or on a mirrored
+"owner id" property.
 
-## §9 — Cross-references to other skills
+## §9 — Cross-references
 
-specs-sync-kit teaches the network plumbing. Visuals come from the visual-authoring skills.
+| Need | Skill |
+|---|---|
+| Buttons, text, frames, sliders, layout | `ls-clad:specs-build-ui` |
+| Icons | `ls-clad:icon-selector` |
+| Procedural meshes | `ls-clad:build-mesh` |
+| Sound effects | `ls-clad:build-sfx` |
+| Hand-gesture interactions | `ls-clad:specs-interaction-recipes` |
+| TypeScript, `@input`, lifecycle events | `ls-clad:lens-api` |
+| Updating bundled package versions | `ls-clad:update-lens-packages` |
+| Custom Location pinning | `ls-clad:specs-custom-locations` |
+| Simulating the start-menu tap in Preview | `ls-clad:specs-preview-interaction` |
+| Runtime preview tools and fallbacks | `ls-clad:lens-studio-field-notes` |
 
-| Need | Skill | Iteration semantics |
-|---|---|---|
-| Buttons, Text styling, Frames, Slider, ScrollWindow, FlexLayout / GridLayout | `ls-clad:specs-build-ui` | Re-invoke regenerates `.ts` (triggers recompile) |
-| Material Icon textures | `ls-clad:icon-selector` | Overwrites on re-invoke |
-| Figma-sourced images (one-shot dev-mode import) | Not active in `ls-clad`; import manually or use project-specific asset tooling | Per-asset import |
-| Procedural 3D meshes (GLB) | `ls-clad:build-mesh` | Overwrites on re-invoke |
-| Procedural sound effects | `ls-clad:build-sfx` | Overwrites on re-invoke |
-| Hand-gesture interactions (swipe, pinch-throw, spring-grab) | `ls-clad:specs-interaction-recipes` | n/a |
-| TypeScript / `@input` / scripting conventions | `ls-clad:lens-api` | n/a |
-| Lifecycle decorators (`@bindStartEvent`, `@bindUpdateEvent`) | Not active in `ls-clad`; use plain Lens API event binding patterns from `ls-clad:lens-api` | n/a |
-| Bumping bundled UIKit / InteractionKit to current | `ls-clad:update-lens-packages` | Updates package versions in place |
-| Custom shaders (glass, refraction, outline, glow) | _Not covered — hand-authored `.mat` asset_ | n/a |
+Connected Lens product concepts and testing workflow (multiple Preview panels,
+Session ID, Connected Lens Monitor, on-device testing):
+`references/docs/connected-lenses-overview.mdx`,
+`references/docs/using-connected-lenses.mdx`,
+`references/docs/building-connected-lenses.mdx`.
 
 ## §10 — Common pitfalls
 
-**Lens Studio Preview ≠ real hardware — quick decoder** (before "fixing" flaky multiplayer behavior, check whether it's a simulator artifact; reset both panes between runs):
+**Preview decoder** (two-pane mock ≠ hardware; reset both panes between runs):
 
-| Symptom in two-pane Preview | Real bug? | What's happening / where |
+| Symptom in two-pane Preview | Cause and fix |
+|---|---|
+| Wrong host, or both panes host | Menu-less mode re-joins a sticky session when one pane refreshes. Test in start-menu mode and reset both panes together. |
+| State or ownership leaks across runs | Sticky session. Reset both panes, or randomize the Session ID. |
+| Countdown drifts between panes | Server time is per-pane in the mock. Owner broadcasts the value. |
+| "Host requires authentication" warning | Expected fallback to the mocked session. Ignore it. |
+
+**Ownership and writes**
+
+- A non-owner write is silently dropped. Check ownership first or route the write
+  to the owner through an event.
+- Two entities on one SceneObject (a script entity plus a sibling transform-sync
+  component) have separate ids and stores, but the package's "entity on this
+  SceneObject" lookup returns the first one. Look the right one up by component,
+  or put separate concerns on separate SceneObjects.
+- Auto properties (including text binding) need an entity with one clear owner;
+  on an unowned shared entity every device broadcasts and clobbers the others.
+- A spawn instantiated without claiming ownership leaves the network root
+  unowned; a later leaf claim reports success but never sticks. Claim at spawn.
+- Gate on the own-store check alone; ANDing it with a mirrored property makes the
+  gate fail when that property replicates late.
+- Local UX cues driven by a dragged shared piece (halos, snap previews) run on
+  every device; gate them to the owner or remote mirrors light spurious cues.
+- At snap commit, transform sync can deliver a stale mid-drag pose after the
+  ownership release. Derive the final pose from a discrete slot-index property on
+  every device.
+- Reset-to-default state changes: every entity's owner destroys its own entity
+  from the shared property's change callback. Do not fan out local events.
+- Shared singleton manager entities need a custom, fixed network id so every
+  client resolves the same entity; the default id differs per client.
+
+**State, events, and data shape**
+
+- Late joiners receive current property values but no past events. Keep anything
+  a joiner must see in properties.
+- Event payloads have a small size cap and oversized ones are dropped without an
+  error. Put broadcast-like data in a string property, encode compactly, and
+  throttle chatty properties to stay under the session rate limit. To diagnose a
+  dropped event, search logs for `Scn.Multiplayer.Session`, then for
+  `'String match data received: %s'` with `discarded due to overly large
+  arguments size` (`limit: 1024`).
+- Declaring a storage property does not sync it; add it to the entity (or pass a
+  property set at construction).
+- Local script state (spawned SceneObjects, handle arrays, timers) is per-device.
+  Pick sync by data shape: a slot-index list for placements from a known table →
+  one throttled snapshot string for host-simulated positions → Instantiator plus
+  transform sync only when you need rotation, ownership transfer, or per-entity
+  properties.
+- **Physics run by one device.** Shared physics needs one authority — the owner
+  of the game-state entity (claim on create), not the host:
+  1. Only the authority runs live physics; on every other device the bodies are
+     non-dynamic and follow its snapshot.
+  2. The authority publishes a compact, throttled snapshot of the moving bodies
+     (~10 Hz, the data-shape rung above) plus a phase value ("falling" /
+     "settled").
+  3. The authority decides "settled": every body's speed below a small threshold
+     for several consecutive frames, then writes the phase.
+  4. If the authority leaves mid-fall, a survivor re-claims the entity and, on its
+     owner-updated event, switches its bodies to dynamic from the last snapshot
+     and resumes publishing.
+- There is no private per-user state; every synced value is visible to every
+  client. Keep hidden information local and sync only revealed outcomes.
+- Realtime store keys are last-write-wins. For append-only data use one entity
+  per item, or one owner-held JSON array with appends routed to the owner.
+- Cross-session persistence is not supported on Specs; use session- or
+  owner-scoped persistence.
+- Team assignment by user-count parity breaks under churn. Use a host-owned team
+  registry filled on join.
+
+**Lifecycle and boot order**
+
+- Gate instantiation on the Instantiator's ready check: calling it with no session
+  (before the first join, or between a leave and the rejoin) throws and leaves an
+  empty holder object.
+- An unwired prefab `@input` passed to instantiate crashes the Instantiator.
+  Wire the prefab, or keep the script input beside an Instantiator that lists
+  the same prefab.
+- Sibling lookups and cross-singleton `.instance` reads inside `onAwake` or a
+  ready chain can run before peers wake (owned entities can be ready
+  synchronously on the host). Start the ready chain from `OnStartEvent`.
+- The user-joined event never fires for the local user. Seed player tracking
+  from the connected event, then add remote arrivals; `getUsers()` gives the
+  live count.
+- Late joiners miss one-shot announces. Re-broadcast your announce when a new
+  peer announces, guarded per §6.7.
+- Players and the host can leave mid-session. Use owner-scoped persistence for
+  per-player content and remove a departed player's slices on the user-left
+  event. Shared state on a claim-on-create entity is re-claimed by a survivor
+  automatically; for an entity without a pending claim, re-claim from its owner
+  updated event. Re-check host-only logic on host updates, not only
+  at init, and verify ownership reassignment on device.
+- Non-owners still need a per-frame UI tick for countdowns: split the update into
+  an all-clients display section and an owner-only state-transition section.
+- `EnableOnReady` wakes at different times per mode and per pane (§4). Combine
+  event subscriptions with a per-frame retry for authoritative transitions.
+
+**Leave, rejoin and suspension**
+
+- A suspended device leaves and comes back as a new connection: seats and roles
+  keyed on the connection id are freed; let the returning player take a seat
+  again.
+- Never use owner-scoped persistence on an entity authored into the scene: the
+  owner's leave (including a suspension) destroys that object for everyone and
+  nothing recreates it.
+- Reset per-session state (player lists, buffered events, cached spawned
+  objects) on the session-left event, and don't send events while out of a
+  session — they queue into the next one.
+- A suspension can't be simulated in Preview; test leave and rejoin with §11 G5.
+  In Preview, choosing Multiplayer after a leave rejoins the same session
+  directly; on device the package's session selector may appear first.
+
+**`startMode`**
+
+- Keep the start-menu mode persisted; it is the path users run. Verify by
+  simulating the Multiplayer tap (`ls-clad:specs-preview-interaction`). A
+  temporary menu-less flip through `scene-graphql` lives in editor memory until
+  saved and snaps back to the prefab default on package reinstall or reimport.
+  Flip back immediately; never hand off in menu-less mode.
+
+**Interaction on synced prefabs**
+
+- IK raycasts target collider components; a physics body counts (it is a
+  collider), but a physics-object preset's body is dynamic and falls under
+  gravity — turn dynamic off or use a plain collider.
+- Set the collider shape to match the visual mesh; a default sphere on a box
+  misses pinches at the corners.
+- Never disable translation to gate grabbing; it blocks the manipulation state
+  machine so cooperative grab never starts. Gate with `Interactable.enabled`
+  each frame and claim or release ownership in the manipulation handlers.
+- Cache a target's position before calling a method that may destroy it; stale
+  handles crash on the next transform read. Prune dead handles immediately.
+
+
+## §11 — Verify in Lens Studio: multiple Previews + Connected Lens Monitor
+
+Every multiplayer layer gets verified with ≥2 Previews in one session. Proof comes from two independent sources:
+- **the Connected Lens Monitor** — the session's truth: users, host, every store's owner and values;
+- **per-Preview runtime queries** — what each device actually rendered.
+
+Neither alone is enough: the monitor proves the session's state, not that each Preview applied it. **Never accept the acting pane's own logs as proof** — its local `onAnyChange` fires even when nothing reaches the session (§11.5).
+
+### §11.1 Tools
+
+| Tool | Use |
+|---|---|
+| `PreviewPanelTool` | `listPreviews` (index + native title), `openPreview` (opens ONE pane per call, returns its index + title; up to 7 extra), `getConfig` / `setConfig` (per pane — a new pane may not inherit the first pane's simulation settings, so compare), `refreshPreviews` (refresh panes together), `closePreview` (non-primary only) |
+| `QueryRuntimeSceneTool`, `CaptureRuntimeViewTool`, `PreviewInteractTool`, `InjectPreviewGesture` | per-Preview inspection and input — always pass `previewName` = the exact native title from `listPreviews` (e.g. `"Preview 2"`) |
+| `ConnectedLensMonitorTool` | `start` → `wait` (conditions: `userCount ≥ n`, `hostPresent`, `storePresent`, `storeOwner`, `storeValue`) → `snapshot` → `stop` |
+| `actions/open-connected-lens-monitor.ts` (ExecuteEditorCode `path`) | opens the **Connected Lens Monitor panel** (Window → Utilities) so the user can watch along; `args: {open: false}` closes it. The data doesn't need the panel. |
+| `actions/connected-lens-monitor-snapshot.ts` (ExecuteEditorCode `path`) | **fallback** when `ConnectedLensMonitorTool` returns `api_unavailable`: `args: {action: "start" \| "snapshot" \| "stop", includeMessages?, messageLimit?, maxStringChars?, entityId?, keyPrefix?, storeLimit? (default 50)}`; `start` returns at once, so poll with `snapshot` — reads the same `LensStudio:ConnectedLensMonitor` API; its `userCount` already excludes the monitor's own connection (listed in `monitorConnections`) |
+| `RunAndCollectLogsTool` (`mode: "tail"`) | Preview logs; print lines are framed `[Preview N]` |
+
+Pass the actions by absolute `path` (this skill's directory + `actions/<file>.ts`); don't paste them as inline code.
+
+**Monitor facts that matter:**
+- **The monitor is itself a connection.** Lens Studio's monitor joins the session with display name `STUDIO_CONNECTED_LENS_MONITOR`, and SyncKit filters it out of `getUsers()`. The monitor's own `users` list normally omits it too, but exclude that display name if it ever appears and never treat it as the host or owner you're looking for. If it is listed, `userCount` conditions count it: wait for `atLeast` N+1 and confirm with a snapshot.
+- **Start it after the Previews have joined.** Started before any Preview has joined, `start` times out with `isMonitoring: false` (with no session ID at all it fails with `No Connected Lens session ID is configured`). Call `stop` to cancel the pending start, join the panes, then `start` again.
+- **Users map to panes by `displayName`.** Each Preview joins with its panel title as its display name (`"Preview 1"`, `"Preview 2"`), so the monitor's `users` list tells you which `connectionId` is which pane — owners and message senders become "Preview N" directly.
+- **The host is normally reported** (`hostConnectionId` = the user with `isHost: true`) and follows host migration. The monitor learns it only from its join snapshot and later host-update events, so it can be `""`; treat an empty host as informational and prove authority with store owners (`storeOwner`).
+- **It leaves on its own** when the session has no named non-monitor users (log: `Connected Lenses Monitor leaving: no named non-monitor users`), when it is elected host (`leaving: elected as session host`, then it rejoins after 1 s), and when the last participant leaves. After a leave it shows no users or stores until `start` is called again. Search the Lens Studio log for `Connected Lenses Monitor` when a snapshot stays empty. The tool's `start` and the panel's **Start Monitoring** button are the same call.
+- **It never joins Previews** to multiplayer.
+- **Find your store by `_network_id`.** The monitor's `entityId` is not SyncKit's network id, but every SyncKit store carries a `_network_id` value holding it. Locate your store by that value, then reuse its exact `entityId` — and re-resolve it after any refresh, edit or leave, because a recreated store gets a new `entityId`.
+- **Ignore SyncKit's internal stores:** `_network_id` `__session` (persistence `Persist`, `_colocated_build_status`) and `__session_scoped` (`_first_joiner_connection_id`, `_session_nonce` — SyncKit's check that a rejoin landed in the same session).
+- **Store values are strings**, compared exactly in `storeValue` (no numeric coercion). Formats seen for SyncKit properties:
+  | Property | Written | Monitor value |
+  |---|---|---|
+  | `manualBool` | `true` | `"1"` |
+  | `manualInt` | `42` | `"42"` |
+  | `manualFloat` / `manualDouble` | `1.5` | `"1.500000"` (6 decimals) |
+  | `manualString` | any text | the text, unchanged |
+  | `manualVec3` | `(1, 2.5, -3)` | `"vec3(1.000000, 2.500000, -3.000000)"` |
+  | `manualQuat` | 90° about Y | `"quat(0.707107, {0.000000, 0.707107, 0.000000})"` (w first) |
+  | `manualIntArray` | `[3, 1, 2]` | `"[3, 1, 2, ]"` (trailing separator) |
+
+  For any other type, read one snapshot first and copy its exact format. Prefer `storeValue` waits on ints and strings; for floats and vectors, snapshot and compare numerically yourself.
+- **Users and owners are `connectionId`s.** An empty `ownerConnectionId` means unowned.
+- **Messages are opt-in** (`include: ["messages"]`) and only cover what was sent after the monitor joined. Each `text` is JSON like `{"_message":"hello","_data":{…},"_network_id":"…"}` — match the event name and entity there. `messagesTruncated` means native history was lost.
+- **`wait` can only count up** (`userCount` is `atLeast`). For a leave, poll `snapshot` until the user disappears (a few seconds).
+- **Responses are capped** at about 24 KB, so filter with `entityId` / `keyPrefix` / `ownerConnectionId` and the limits. The tool's `keyPrefix` filters values only (every store is still listed and `_network_id` is dropped), so resolve the `entityId` from an unfiltered snapshot first.
+
+### §11.2 Setup (once per verify session)
+
+1. **startMode.** Leave the project's saved `startMode` at `START_MENU`. Don't change it for testing: join each Preview through the menu (§11.3 step 2), which is the path users take and works with `PreviewInteractTool`.
+   - `MULTIPLAYER` also works (Previews auto-join on refresh) and should be tested once as its own pass if the Lens will ship with it, but it is a project change that can be left behind. If you ever flip it, restore `START_MENU` and save before handoff.
+   - Re-run `ls-clad:specs-sync-kit-validator` before declaring done; it flags a project left on `MULTIPLAYER`.
+2. **Previews.**
+   1. `listPreviews`.
+   2. `openPreview` until there are 2 panes (open the late joiner's pane later, in G3).
+   3. **Warm up the Preview tools once** before the gates: the first `PreviewInteractTool` / `QueryRuntimeSceneTool` call can install its helper packages (and LEAF), which recompiles and reloads every Preview. Run one harmless query, wait for the recompile, then start.
+   4. `getConfig` on index 0 and on each new index; `setConfig` any pane whose device / input type / source differs, so every pane simulates the same device on an **Interactive** room.
+3. **Panel (optional, for the user).** Run `actions/open-connected-lens-monitor.ts`.
+4. **Pane → connection mapping.** Read it from the monitor's `users` (`displayName` = pane title). Lens prints are framed `[Preview N]` by `RunAndCollectLogsTool`, so logs map the same way.
+
+### §11.3 Join + session checks
+
+1. **Refresh together.** `refreshPreviews` (no `indices`) gives every pane a fresh run. A refreshed pane rejoins as a **new connection** (new `connectionId`; its old ownerships are gone), so refreshing one pane mid-test invalidates every id you recorded — re-read the monitor after any refresh. **Any scene or script edit reloads every Preview and drops them out of the session**, so after each edit redo steps 1–3 (monitor `stop` → `refreshPreviews` → join every pane → `start`).
+2. **Join every pane, and confirm each join.** In each pane (`previewName`), press the StartMenu's **Multiplayer** button with `PreviewInteractTool` by `uniqueId` from `QueryRuntimeSceneTool` (the menu slides into place after load, so a position read earlier goes stale; see `ls-clad:specs-preview-interaction`). Then confirm the pane joined — `RunAndCollectLogsTool tail` shows `[Preview N] … Connected to session`, or an `enabledOnly` query no longer finds `MultiplayerButton`; press again if neither shows within 10 s. A single un-joined pane is the #1 cause of "the other player never shows up". Press Multiplayer in every pane before starting the monitor. (Only a project already on `startMode = MULTIPLAYER` skips this step.)
+3. **Start the monitor and wait for the session.** `ConnectedLensMonitorTool {action: "start"}`, then:
+   ```json
+   {"action": "wait", "conditions": [{"type": "userCount", "atLeast": 2}], "timeoutMs": 20000}
+   ```
+   Don't gate on `hostPresent`; the host is informational (§11.1).
+   If the tool says `api_unavailable`, use the fallback action with `start`, then poll it with `snapshot`.
+4. **Assert on the snapshot** (after excluding `STUDIO_CONNECTED_LENS_MONITOR` users):
+   - **user count == pane count.** If it's more, a stale connection from an earlier run is still in the session: `refreshPreviews` all panes, rejoin, and re-check. If it's fewer, some pane hasn't joined.
+   - **Host is informational.** If a user has `isHost: true`, it must equal `hostConnectionId`; but an empty host does not fail the check in Previews (§11.1).
+   - **Every `claimOwnership: true` entity's store has a non-empty `ownerConnectionId`.** Shared entities you meant to leave unowned (SyncTransform, SyncMaterials) show `""`, which is expected.
+   - **No duplicate stores** where you expect one shared entity (two stores carrying the same keys means each device created its own — see §11.5).
+5. **Check each pane.** `QueryRuntimeSceneTool` per `previewName`: the synced objects exist and are enabled under `EnableOnReady`, and Text / transforms match. Then take a `CaptureRuntimeViewTool` per pane, and run `RunAndCollectLogsTool` `tail` for errors.
+
+### §11.4 Behavior checks (per layer)
+
+For every synced behavior: **act in one pane → wait on the monitor → confirm in the *other* pane.**
+
+1. **Act like a player, and confirm the effect.** A tool's `success` means the gesture was sent, not that the Lens accepted it — confirm every action on the monitor (step 2) or in the pane. Keep drag endpoints away from UI buttons (a drag that ends on one presses it). Drive the interaction in Preview A with `PreviewInteractTool` the way a user would — from where the object spawns in that pane to the target, plus one off-target attempt — and check the acting pane's own visible state (turn text, status) too, not just the other pane's. A UIKit `Button` can report `obstructed` by its own generated `Collider` child when targeted by `uniqueId` / `name`; pinch at the button's `worldPosition` instead, read with `QueryRuntimeSceneTool` immediately before the pinch.
+2. **Wait on the monitor** for the state the interaction should produce:
+   ```json
+   {"action": "wait", "conditions": [{"type": "storeValue", "entityId": "<from snapshot>", "key": "redScore", "equals": "1"}]}
+   ```
+   For handoffs, use `{"type": "storeOwner", "entityId": "…", "connectionId": "<A's connectionId>"}`, then `""` after release.
+3. **Confirm in Preview B** with `QueryRuntimeSceneTool` that the visible result matches (score Text, piece position, spawned object present). The monitor proves the store changed; only B's query proves B applied it.
+4. **Events.** Snapshot with `include: ["messages"]` and filter `messageConnectionId` to the sender. Each message's `connectionId` is the sender, and its `text` is `{"_message":<event>,"_data":<payload>,"_network_id":<entity>}` (a vec3 in the payload is encoded as `{"___lst":"vec3","a":[x,y,z]}`). A broadcast and a remote-only `sendEvent` look identical here, so the monitor proves the event left the sender, not who handled it: confirm the reaction in each receiving pane (query or log). When logging received payloads, print vectors with `.toString()` — `JSON.stringify` prints a revived `vec3` as `{}`.
+
+**Required gates.** Run every gate on the final saved build and report each as `PASS` / `FAIL` / `N/A (reason)` / `NOT RUN (reason)` (§11.6). A build with any `FAIL` or `NOT RUN` gate is reported as "multiplayer partially verified", never "working".
+- **G1 Join** — §11.3 steps 1–5.
+- **G2 Behavior** — steps 1–4 above, for every synced layer.
+- **G3 Late joiner** — after G2 has written state, `openPreview` a third pane, configure it (`getConfig` / `setConfig`), join it (§11.3 step 2), `wait userCount ≥ 3`. The new pane shows the **current** state (scores, placed pieces, seats) **and every object peers spawned before it joined** (name tags, avatars, seeded items) — query each by name there. Missing state was sent as an event; a missing spawned object means the spawner only spawns once instead of per session (§6.4).
+- **G4 Leave** — `closePreview` a non-primary pane (an abrupt disconnect). Preview 1 can't be closed and is usually the host, so to test the host disconnecting, join Preview 2 first in a separate run (it becomes host), then close it. Poll `snapshot` until its connectionId is gone; its `"Owner"` objects disappear from the remaining panes; shared stores still have a writer where they should; host-only logic moved if the host left.
+- **G5 Leave + rejoin** — run it **last**: adding a temporary Leave control is a scene edit, which reloads every Preview and drops all session state. Order: G1–G4 on the clean build → add the control → rejoin all panes and rebuild the state G5 needs → run G5 → remove the control → re-run G1 on the saved build (G5's table row says "edited after: temporary leave control only"). If the Lens has no Leave control, attach the package's `Examples/LeaveSessionExample` script (find the packed script asset by name, e.g. `assetsByName`) to a temporary SceneObject under `EnableOnReady`, add a UIKit `RectangleButton` script component as its child, and wire it to the example's leave-button input; press the button by `uniqueId`. Read the example's source through the installer's handoff with `source: true`. Its log lines (left, resumed, owner of its own claimed entity) are G5 evidence. In Preview, pressing Multiplayer after a leave returns straight to the same session (no session selector). Leave in pane B: B shows the StartMenu and nothing under `EnableOnReady` is enabled there; A shows B's `"Owner"` objects gone and every `"Session"` store intact. Press Multiplayer in B: the monitor lists B under a **new** connectionId; B shows the current state, its own per-player objects exist again, **B's own data (score, seat, turn position, inventory) is still B's**, and `claimOwnership: true` stores have an owner. Report suspension (`"suspended"`) as `NOT RUN (device-only)`.
+- **G6 Ownership race** — first check both panes may act (whose turn it is, who may grab), then issue two `PreviewInteractTool` `Drag` calls on the same piece from two panes in one message (parallel tool calls, `durationMs` ≥ 1500). Then `wait storeOwner` for one of the two connectionIds, snapshot twice 1 s apart (owner stable), and check both panes show the same position. `N/A` only when a non-owner can't grab at all — name the gate.
+
+### §11.5 Symptom → monitor evidence → fix
+
+| Symptom | Monitor shows | Cause → fix |
 |---|---|---|
-| `isHost()` wrong, or both panes think they're host | No — testing flow | `MULTIPLAYER` auto-rejoins a sticky session on single-pane refresh. Use `START_MENU` + reset both panes. (isHost pitfall below.) |
-| State / ownership "leaks" across runs | No | Sticky two-pane session — reset both panes together. (startMode pitfall.) |
-| Countdown drifts between panes | No | `getServerTimeInSeconds()` is per-pane local in mock. Owner broadcasts the value. (server-time pitfall.) |
-| "Host requires authentication" warning | No | Expected OAuth fallback to the mocked session. Ignore in Preview. (warning pitfall.) |
+| Other player's objects never appear | user count < pane count | a pane never pressed Multiplayer → join it (§11.3 step 2) |
+| Owner's pane keeps changing a value, but the other panes freeze | the store value is frozen too | the owner's connection stalled silently (seen after a network blip; no SessionController error is logged) → `refreshPreviews` all panes, rejoin, re-check. Never verify from the acting pane's own log |
+| Odd host / ownership after re-running | user count > pane count | stale connection from an earlier run → `refreshPreviews` all panes together, rejoin |
+| A write "doesn't stick" on one device | that store's owner is another connection | non-owner `setPendingValue` isn't sent → route the write to the owner (§6.5) |
+| Values flip back and forth / text reverts to default | store owner `""` and the value alternates between snapshots | unowned entity, several writers → give it an owner, or use one-shot `customDataStore` |
+| Each device has its own copy of a "shared" manager | two stores with the same keys | network ids differ (runtime-created component) → `NetworkIdOptions(Custom, "…")` |
+| Owned entity stays unowned | owner `""` on a `claimOwnership: true` store | owner left, or the claim failed → re-claim on `onUserLeftSession` / `onOwnerUpdated` (§10) |
+| Piece stuck owned after release | owner = a connection that let go | async grant landed after release → release from `onOwnerUpdated` when owned but not held (for a working pattern, read the installed SyncKit examples through `read-package-docs.ts`, run with `ExecuteEditorCode`, with `source: true`) |
+| Store correct, but one pane shows old state | store value is right | that pane's code doesn't apply remote changes → subscribe to `onAnyChange` (not only local events); query that pane |
+| Event-driven effect missing on a late joiner | state store lacks the info | events aren't replayed → move it to a StorageProperty |
+| A late joiner is missing objects that peers spawned earlier | their stores exist (one per spawned prefab) | older SyncKit build without the Instantiator catch-up → add the catch-up line (§10) |
+| A player's own avatar / name tag is gone after a leave or suspension, for everyone | its `"Owner"` store is gone and no new one appears | the spawner spawns only once → spawn per session (§6.4) |
+| Prefab spawns locally but not on peers | no new store for it, or a Lens log error `Could not find prefab with matching name` | prefab not in the Instantiator's Prefabs list, or Location sync outside `ColocatedWorld` |
+| Store values never appear, monitor `start` fails | `No Connected Lens session ID is configured` | no Preview has joined yet → join first |
 
-All of the above are reliable on real Specs hardware; the fixes are testing-flow, not code.
+### §11.6 Handoff
 
-- **Bogus API names** — `manualNumber` / `autoOrWorldPosition` / `instantiator.destroyAll()` don't exist. Correct: `manualInt` / `manualFloat` / `manualDouble`, `forPosition(transform, PropertyType.Location)`, and `syncEntity.destroy()` (per-entity).
-- **`StorageProperty<string>` doesn't compile.** Use `StorageProperty<StorageTypes.string>`.
-- **`setPendingValue` from a non-owner is silently dropped.** Check `doIOwnStore()` first, or route writes through `sendEvent` to the owner (see §6.5 Scoreboard).
-- **`currentValue` is `null` for a joining user inside `notifyOnReady`** — the value hasn't replicated yet. Use `currentOrPendingValue`.
-- **Two SyncEntities on one SceneObject conflict** — e.g., `new SyncEntity(this)` plus a sibling `SyncTransform` component. `tryClaimOwnership` targets the wrong store and silently fails. Place separate concerns on separate SceneObjects, or use the SyncTransform's own SyncEntity (see `ManipulatablePiece.ts`).
-- **`StorageProperty.forTextText` (and any `auto*` StorageProperty) requires a SyncEntity with a clear owner.** Auto properties poll their getter every tick and broadcast whenever the value diverges from `currentValue` — if no device owns the store, every device broadcasts and last-write-wins thrashes (Device A's "Alice" gets clobbered by Device B's prefab-default "Player"). The canonical pattern is `Examples/StorageProperty/TextStoragePropertyExample.ts`: construct the SyncEntity with `claimOwnership: true`, gate writes on `doIOwnStore()`, and only the owner mutates the underlying `Text.text`. If you need to attach a `forTextText` to a *shared* prefab leaf whose SyncEntity is already owned by another component (e.g., `SyncTransform`'s `claimOwnership:false` entity), DON'T — prefer one-shot `customDataStore` on the NetworkRoot (see §6.2 for the working pattern), or put the text-sync component on a *separate child SceneObject* with its own claimed SyncEntity (mind the "two SyncEntities on one SceneObject" caveat — they must be on different SceneObjects).
-- **`Instantiator.instantiate(undefined, opts)` crashes the Instantiator** at `Components/Instantiator.ts` with `TypeError: undefined is not a function`. Caused by an unwired `@input ObjectPrefab`. Two rules: (a) avoid `@input ObjectPrefab` on a spawner script when the prefab is the only Inspector wiring on that SceneObject — use `requireAsset("PrefabName")` instead (asset must live at `Assets/Resources/<PrefabName>.prefab`). (b) `@input ObjectPrefab` is fine when the same SceneObject also has an Instantiator component whose `Prefabs` array references the same prefab — both wirings live in the same Inspector pane, so forgetting one means forgetting the other (visible failure, not silent).
-- **Sibling-component lookups inside `onAwake` may return `null`.** Awake order between sibling components is undefined. Defer to `createEvent("OnStartEvent")` for `getComponent(SyncTransform.getTypeName())` etc. The same risk applies to **cross-singleton `.instance` lookups inside `notifyOnReady` chains** — on the host, `SessionController.notifyOnReady` and an owned `syncEntity.notifyOnReady` (`claimOwnership: true`) can both fire synchronously inside `onAwake`, before sibling singletons (`NetworkEventBus.instance`, `SyncedTimer.instance`, etc.) have run their own `onAwake`. Symptom: a controller wired through `SessionController.notifyOnReady(() => syncEntity.notifyOnReady(() => bindStuff()))` finds `OtherSingleton.instance === null` and aborts. **Fix:** wrap the entire notifyOnReady chain inside `createEvent("OnStartEvent").bind(...)` so the chain only starts after every component's `onAwake` has fired.
-- **Forgetting to disable the bundled `Examples` SceneObject** (§2 step 4) — bundled sample content renders on top of your scene at session-ready.
-- **Custom objects placed outside `ColocatedWorld / EnableOnReady` get deleted on prefab revert** during package updates (verbatim warning in the SyncKit package release notes). Keep custom content under `ColocatedWorld / EnableOnReady`.
-- **Late joiners miss `sendEvent` history but DO receive current StorageProperty values.** Realtime Store snapshots replicate to joiners, so scores and game state are immediately visible. Events are NOT replayed. Use StorageProperty for state joiners must see; use events for one-shot signals only.
-- **Calling `Instantiator.instantiate` before `instantiator.notifyOnReady`** — the session and spawner entity aren't set up yet, so the spawn fails. Always wrap.
-- **`Physics.BodyComponent` is NOT a substitute for `Physics.ColliderComponent` on InteractionKit-grabbable prefabs.** Both expose a collision shape, but InteractionKit's Interactable raycast targets `ColliderComponent` specifically — a body-only object silently fails to register as a pinch target, so `onTriggerStart` / `onManipulationStart` never fire and the block "can't be moved" with no error in the logs. The trap is `BoxPhysicsObjectPreset` (and the other `*PhysicsObjectPreset` presets): they ship a `BodyComponent` with the right shape, so they *look* correct in the Inspector but break interaction. Use `BoxMeshObjectPreset` (mesh visual only) + a manually-added `ColliderComponent` with the matching shape type, or — if you need a physics body too — add the `ColliderComponent` **alongside** the body. The Collectible and ManipulatablePiece recipe headers both call out `Physics.ColliderComponent` explicitly; treat that requirement as load-bearing, not advisory.
-- **The `ColliderComponent.shape` type must match the visual mesh — Sphere on a Box visual silently misses pinches.** The Collectible and ManipulatablePiece recipe text says "Box or Sphere" — that's the API surface, not the empirical guidance. A freshly-added `ColliderComponent` defaults to `shape: Sphere` with `fitVisual: true`; on a Box mesh the resulting bounding sphere doesn't cover the cube's corners, and the InteractionKit pinch raycast frequently misses ("no hover, no drag, no errors"). Always set `shape.type = Box` explicitly when the visual is a Box mesh; use `Sphere` only when the visual is itself a sphere. `setProperty` on `shape.type` via scene-graphql is read-only in the current Lens Studio, so the practical escape hatch is to YAML-edit the prefab's `Shape: !<Sphere>` block to `Shape: !<Box>` with `Size: {x:1, y:1, z:1}` and let Lens Studio's file watcher reimport.
-- **`setCanTranslate(false)` blocks InteractionKit's Idle→Active state transition; cooperative grab cannot bootstrap.** `InteractableManipulation.hasActiveCapabilities()` is `enabled && (canTranslate() || canRotate() || canScale())`. Pre-grab there are 0 triggering interactors, so `canRotate()` and `canScale()` both return false (they require ≥1 interactor; `canRotate` requires 2 or Direct-targeting; `canScale` requires 2). The capability set collapses to `enabled && canTranslate()`. If you call `setCanTranslate(false)`, the Idle→Active transition is gated off and `onManipulationStart` never fires — the cooperative-grab handoff that should call `requestOwnership` never gets a chance to start. The ManipulatablePiece recipe's older `setDraggable(doIOwnStore())` pattern hit this bug when the SyncEntity started unowned (e.g., Instantiator spawn with `claimOwnership:false`, or SyncTransform's default `claimOwnership:false`). **Fix:** leave `setCanTranslate(true)` always; gate ownership at the handler level (`onManipulationStart` checks `doIOwnStore()` before deciding to `requestOwnership`; `onManipulationEnd` calls `tryRevokeOwnership` only if owned). The §7 ManipulatablePiece recipe was updated to this pattern after live testing.
-- **`Interactable.enabled` and `setCanTranslate` are independent gates — use them for different purposes.** `setCanTranslate` controls InteractionKit's manipulation capability and is part of the Idle→Active gate above (so disabling it triggers the chicken-and-egg). `Interactable.enabled` is the raycast-level gate: when false, InteractionKit's pinch raycast skips the object entirely (no hover, no `onManipulationStart`). For per-turn or per-player gating where you want to prevent BOTH hovering and dragging on disallowed devices (e.g., turn-based games — only the current-turn player can interact), poll `this.interactable.enabled = isMyTurn()` each frame. That blocks the raycast on off-turn devices without affecting capability bits, so the chicken-and-egg is avoided. Never reach for `setCanTranslate(false)` as a "disable interaction" knob — it has the wrong semantics for that use case.
-- **`SessionController.getServerTimeInSeconds()` is not consistent across Lens Studio Preview panes in mocked multiplayer.** Each pane uses its own local clock as the server-time stand-in, so timing-sensitive logic that relies on `getServerTimeInSeconds()` as a *sync anchor* (e.g., a `endsAt - now` timer computation done independently on each device) drifts between panes — different panes display different remaining values for the same shared deadline. On real Specs hardware with a real Connected Lens server, the clock IS consistent and these recipes work as-is. To make timer-style recipes work in Preview testing too, have the owner broadcast the canonical value via a `manualFloat` StorageProperty (with `sendsPerSecondLimit` set, ~4/sec is plenty for HUD display) and have non-owners read it directly instead of recomputing locally. The §7 SyncedTimer recipe was updated to this pattern after live testing.
-- **Don't freeze the player list at host startup — subscribe to `onUserJoinedSession` and append late joiners.** If you snapshot `SessionController.getUsers()` once at the host's `onSyncReady` (a common turn-rotation pattern: cache a sorted connectionId list, use `turnIndex % cachedList.length`), only the users connected at that exact moment will be in the rotation. Late-joining users get silently dropped — the host's snapshot doesn't update, so their `connectionId` is never assignable to a turn. **Fix:** register `SessionController.getInstance().onUserJoinedSession.add(() => …)` on the host's `onSyncReady`, and on each join, re-scan `getUsers()` and **append** (don't re-sort) any unseen connectionIds to the list, then `setPendingValue` the JSON-encoded list back to the shared StorageProperty. Append preserves the rotation order for already-mid-game players — re-sorting would shift turn indices mid-game and produce wrong-player turns. The §6.2 `NameTagController.applyTeamFromPresence` solves the same late-joiner problem a different way — a `presence` networked-event handshake (`onPresenceReceived` re-broadcast) instead of `onUserJoinedSession` — recomputing team color as peer ids arrive.
-- **`SyncTransform` with `Position/Rotation = Location` requires the spawned object's parent chain to include the `LocatedAtComponent`.** The `LocatedAtComponent` ships on `ColocatedWorld [CONFIGURE_ME]` inside the SyncKit prefab. `getLocationTransform` (SyncKit's `Core/StorageProperty.ts`) walks the spawned SceneObject's parents looking for it; if the spawn lands outside `ColocatedWorld`'s subtree the call throws `Could not find LocatedAtComponent for Location sync'd object <PrefabName>` at SyncTransform's `__initialize`, immediately inside `Instantiator.instantiate`. The default `Instantiator` config (`Spawn As Children: false`, `Spawn Under Parent: null`) puts spawned prefabs at scene root — outside `ColocatedWorld` — so any Location-mode SyncTransform on the prefab crashes the first time it spawns. Fix: on the spawner SceneObject's `Instantiator`, set `Spawn As Children: true` AND wire `Spawn Under Parent` to the spawner SceneObject (or any ancestor under `ColocatedWorld [CONFIGURE_ME]`). Setting `Spawn As Children: true` *without* wiring `Spawn Under Parent` throws a different error first: `Input spawnUnderParent was not provided for the object <SpawnerName>` (from the Instantiator's generated `_c.js` `@input` validator). Both inputs must be wired together. The §6.2 Name tag recipe is the canonical example; §6.3 Host-only-spawn doesn't need this only because its prefab (e.g. CoinPrefab) has no SyncTransform — but if you add Location-mode sync to any spawned prefab, the same Instantiator config applies.
-- **Forgetting `addStorageProperty(prop)`** — declaring `StorageProperty.manualInt(...)` doesn't sync it. Either call `addStorageProperty` per prop, or pass a `StoragePropertySet` to the SyncEntity constructor.
-- **Rate-limit exceedance** — 100 KB per message, 350 messages per 5-second window per session. Use `prop.sendsPerSecondLimit = N` on chatty properties; batch transient events.
-- **`SyncTransform` settings can't change at runtime** — once initialized, it runs with its Inspector config. For runtime-controllable transform sync, hand-roll with `StorageProperty.forPosition` (see §6.1 manual variant).
-- **No per-user private state in SyncKit.** All Realtime Store data — StorageProperty values AND GeneralDataStore keys — is visible to every connected client. There is no built-in encryption or per-user gating. Hidden-information games (poker hands, hidden roles in werewolf, secret choices in rock-paper-scissors before reveal) need to keep that state local and only sync the *visible* outcomes.
-- **Team assignment by `getUsers().length` parity is fragile under player churn.** Example: A joins (count=1 → red), B joins (count=2 → blue), C joins (count=3 → red). B leaves → count=2. D joins (count=3 → red). Result: 3 red, 0 blue. For balanced teams, route assignment through a host-owned "team registry" SyncEntity (one `manualString` per slot, host fills the first empty slot on `onUserJoinedSession`).
-- **`Persist` persistence mode is not supported on Specs.** SyncEntities can't survive past the last user leaving the session. Use `"Session"` (default) or `"Owner"` (auto-destroy when owner leaves). There's no cross-session persistence today.
-- **RealtimeStore is last-write-wins per key** — `store.putString("foo", "A")` then `store.putString("foo", "B")` → only "B" replicates. For append-only patterns (chat history, stroke segments), use one SyncEntity per item via Instantiator, OR maintain a JSON-array `manualString` prop owned by one device and route appends through `sendEvent` to that owner.
-- **Prefer `StorageProperty.manualString` over `sendEvent` for anything that resembles broadcast/state — `sendEvent` data has a ~1024-byte ceiling and oversized messages are silently discarded.** Reach for `sendEvent` only for true fire-and-forget signals (SFX cue, particle burst, "high five" reaction) where a late joiner genuinely shouldn't replay it. Symptom when you cross the line: search logs for `Scn.Multiplayer.Session`, then look for `'String match data received: %s'` with `discarded due to overly large arguments size` (`limit: 1024`); peers never receive the event even though `sendEvent` itself doesn't throw. Cause: the runtime serializes `sendEvent` data through a debug-printable argument channel with a tighter cap than StorageProperty's transport. Fix: register a `StorageProperty.manualString` on the SyncEntity's `StoragePropertySet`; host writes via `prop.setPendingValue(json)`, peers subscribe via `prop.onAnyChange.add(...)`. StorageProperty's per-message ceiling is much larger (~100KB) AND late-joiners receive the current snapshot automatically (per the §10 entry above, `sendEvent` history doesn't replay). Set `prop.sendsPerSecondLimit = 10` (or appropriate) to stay under the 350 messages / 5s rate limit. Belt-and-suspenders: still encode compactly — array-of-arrays `[[id, x, z], ...]` instead of array-of-objects, integer-rounded coordinates, drop redundant fields (constant `y`), numeric IDs instead of `"Entity_" + random`.
-- **Local script state (handle arrays, dynamically-spawned SceneObjects, animation timers) is per-device — NOT synced.** Symptom: peer's screen shows none of your enemies/towers/projectiles even though HP and score numbers update correctly. Cause: SyncKit only replicates `StorageProperty` values and `sendEvent` payloads. Anything created via `createSceneObject` / pushed into a local `this.entities` array lives only on the device that created it. Pick the sync mechanism by **data shape**, not by complexity preference. **(1) Static placements drawn from a known table** (placed towers on a fixed grid, claimed pickups in a fixed set) — one `StorageProperty<StorageTypes.string>` holding a JSON array of indices, e.g. `[0, 3, 7]`. Tiny payload, trivially reconciled (each device builds a visual at the slot's known position). No rotation, no ownership semantics, but obviously correct. **(2) Dynamic positions driven by one authoritative simulator** (enemies, projectiles, particles whose motion the host computes) — a `manualString` StorageProperty carrying a compact JSON snapshot of all entity positions, throttled to ~10Hz via `prop.sendsPerSecondLimit`. Host writes the snapshot each tick; non-hosts reconcile local follower visuals against it. Position-only and host-authoritative, but scales to many entities and naturally handles late-joiners (they get the current snapshot on join). Encoding tips in the §10 entry about `sendEvent` payload caps. **(3) Per-entity rotation, ownership transfer, or full state** (player avatars, draggable game pieces, anything a player should "own") — `Instantiator` + a prefab carrying `SyncTransform` + per-entity StorageProperties. Heaviest setup (prefab asset + `Spawn As Children: true` + `Spawn Under Parent` Inspector wiring — see the Location-mode parent pitfall above), but the only option that supports the full spectrum: rotation, scale, claim/transfer, per-entity props. **Rule of thumb:** start with the slot-list pattern; escalate to the broadcast snapshot when positions change continuously; escalate again to `Instantiator + SyncTransform` only when you need rotation, ownership transfer, or per-entity props.
-- **`startMode` on `SessionControllerComponent`: `START_MENU` is the canonical mode. Use `MULTIPLAYER` only as a temporary debug knob and revert before any handoff or hand-off-equivalent (verification pass, screenshot, recording, share).** The three values: **`START_MENU`** (prefab default; shows the Solo/Multiplayer chooser at session start; **the only mode that exercises the path a real Snapchatter will see** — they get a fresh role choice per run, and the Lens code's `onConnected` / `onHostUpdated` / `EnableOnReady` timing is the path that needs to actually work); **`MULTIPLAYER`** (skips the menu, auto-joins — a failed join retries silently once a second up to five times, then falls back to the menu with an alert; a `StartMultiplayer` launch parameter from System UI forces this mode regardless of the setting; convenient for fast iteration *only* — but this is the path where `isHost()` gets confused if you refresh one pane while the other stays connected (see the isHost pitfall below) — test host-dependent logic in `START_MENU` with both panes reset); **`OFF`** (the kit does nothing on launch — no menu, no session — until your code calls `SessionController.getInstance().startWithStartMenu()` or `startMultiplayer()`; nothing retries and failures reach your `onConnectionFailed` handler; use it for a custom lobby that replaces the StartMenu). **Important asymmetries between the two modes — code that works in `MULTIPLAYER` can be silently broken in `START_MENU`** (mode-asymmetry timing detailed in §4 Mode-asymmetry warning + the EnableOnReady-timing pitfall below): the fix is the host-gate pitfall's `doIOwnStore()` recipe + a per-frame retry in `UpdateEvent` to converge. **Two-pane Preview session-stickiness:** resetting only one pane leaves the other connected and host bookkeeping does NOT reset — reset both panes together (full detail in the isHost pitfall below). **scene-graphql writes are in-memory:** if you change `startMode` via `setProperty(<sessionControllerComponentId>, "startMode", ...)` to flip between modes for testing, the value lives in editor memory until Lens Studio autosaves or you Cmd+S. A preview-reset before the save persists will show the old value. Either save explicitly or accept that scene-graphql `startMode` flips are session-scoped, not project-scoped. **Package-reinstall revert:** `startMode` snaps back to the prefab default `"START_MENU"` after any SyncKit reinstall, file-watcher reimport, or package version bump — convenient when you want it (you're back to the shipping mode for free), surprising when you don't (yesterday's `MULTIPLAYER` quick-iteration setup is gone after a package update). **Recommended workflow:** keep `START_MENU` as the project's persisted value at all times. For agent testing, write your code so the verification path *exercises START_MENU* — have the agent or verifier simulate the Multiplayer button-click via `ls-clad:specs-preview-interaction`. If you must temporarily flip to `MULTIPLAYER` (e.g., one-off no-interaction screenshot), do it via scene-graphql AND immediately flip back; never let the project ship in `MULTIPLAYER`.
-- **Destroy-on-damage: callers still hold handles to entities whose `sceneObject` got torn down by a mutation call earlier in the same frame.** Symptom: `Exception in HostFunction: Object is null` deep in a `.getWorldPosition()` / `.getTransform()` chain, traced one or two frames after a method like `target.takeDamage(...)` or `enemy.die()`. Cause: the mutation calls `sceneObject.destroy()`, but the JS handle is still in the caller's `this.enemies` / `this.targets` array with a now-stale `.sceneObject` reference. The next line that reads `handle.sceneObject.getTransform()` crashes. Fix: cache all positional state from the target *before* the mutation call. Pattern: `const targetWorld = target.worldPosition(); target.takeDamage(...); this.spawnImpactAt(targetWorld);`. Belt: prune dead handles from the array immediately (`alive=false` then filter) so they can't be re-targeted on a subsequent step.
-- **Host gating: choose `syncEntity.doIOwnStore()` vs `SessionController.isHost()` by scope, not by reflex.** Both primitives have legitimate uses; the difference is scope (per-entity vs. session-wide) and reliability profile.
-  - **Decision rule.** *Do you have a `claimOwnership: true` SyncEntity for this concern?* → **YES:** `syncEntity.doIOwnStore()` on that entity. Per-entity ownership; **reliable in both mock-preview modes AND on real hardware.** Use this for ~90% of game-state writes ("am I the writer for this round's state?", "should I award score deltas?", "should I emit clearStrokes events?"). → **NO:** `SessionController.isHost() === true`. Session-wide; reliable on real hardware. **In two-pane Preview, isHost() only gets confused via the `MULTIPLAYER` single-pane-refresh flow (below); `START_MENU` + resetting both panes is clean.** For per-entity authority prefer `doIOwnStore()` regardless.
-  - **When `isHost()` is still the right primitive even though `doIOwnStore()` exists:**
-    - You have no SyncEntity yet (very early init / setup phase before any claim is constructed).
-    - Your gate is session-wide, not entity-scoped — e.g., show "You are the host" in UI text, emit a one-time session-start analytics event, choose which pane renders the lobby's "host settings" panel.
-    - Your SyncEntity is `claimOwnership: false` (shared/unowned — e.g. `SyncTransform`'s default entity). `doIOwnStore()` returns `false` for everyone in that case, so it can't gate. Either restructure to give the concern its own claimed entity, or fall back to `isHost()`.
-    - Your code only runs on real Specs hardware — `isHost()` is reliable there; the mock-preview caveats below don't apply.
-    - **In all these cases, compare with `=== true`, not a truthy check.** `isHost()` returns `boolean | null` — `null` until host is determined, and a truthy check on `null` is `false`, so the race window goes unnoticed.
-  - **`isHost()` in two-pane Preview is a *testing-flow* artifact, not an API problem (corrected after live testing):**
-    - **The real cause is `MULTIPLAYER` mode + single-pane refresh.** In `MULTIPLAYER` each pane auto-joins on load/refresh. Refresh ONE pane while the OTHER is still connected and the refreshed pane silently re-joins the *same live* session as a returning user; host bookkeeping doesn't reset, so election is confused — both panes can briefly read `isHost() === true`, or the host sticks to the stale pane. **Fix: reset BOTH panes together** (Reset Preview applies to all) so the session starts clean.
-    - **`START_MENU` is the clean path for host.** Joining happens only on the manual Multiplayer tap, so a refresh drops the pane back to the menu instead of silently re-joining a stale session. `isHost()` is simply `null` / not-yet-meaningful until that pane taps in and election completes — then it is correct. This is **timing, not a persistent failure**: don't gate an `init()`-time latch on `isHost()` (the pane hasn't joined yet); re-check after join or on `onHostUpdated`.
-    - **On real Specs hardware** `isHost()` is reliable; everything above is specific to the Lens Studio two-pane mock.
-    - **Mitigations:** reset both panes together; subscribe to `SessionController.onHostUpdated` and re-check at the point of action rather than at `init()`. Use `doIOwnStore()` on a `claimOwnership: true` SyncEntity for *per-entity* authority (it's unambiguous in both modes) — but `isHost()` is the right, reliable tool for genuinely *session-wide* host actions (e.g. the §6.3 coin-hunter host spawning all 50 coins) once you test with the clean flow above.
-- **Gate ownership on `doIOwnStore()` alone — don't AND it with a mirrored StorageProperty.** A real failure: a draggable object was gated `enabled = doIOwnStore() && ownerConnProp.currentOrPendingValue === myConnId`. The mirrored property replicates late (and a non-owner write to it is silently dropped — see the `setPendingValue` pitfall above), so the AND rarely held and the object stayed inert. `doIOwnStore()` is already the authoritative, immediately-correct per-entity answer; a second mirrored signal only makes the gate *harder* to satisfy, never safer.
-- **`Instantiator.instantiate(prefab, {claimOwnership: false})` leaves the NetworkRoot unowned, so a later leaf-entity claim "succeeds" but never sticks.** Symptom: the prefab's own script does `new SyncEntity(this, props, /*claimOwnership*/ false)` and later `tryClaimOwnership()`; the **success callback fires** (you log "claimed!") yet `doIOwnStore()` stays `false` on every device and `setPendingValue` writes are silently dropped. Cause: with the spawn itself unowned, the leaf claim can't establish authority. Fix: spawn with `claimOwnership: true` — the spawner owns the NetworkRoot, and the leaf is still independently claimable later (exactly what the §6.6 Collectible recipe does). Search anchor: *tryClaimOwnership onSuccess fires but doIOwnStore() stays false.*
-- **Local UX cues (hover halos, drag previews, snap-target highlights) must be gated on `doIOwnStore()` — remote mirrors drift via SyncTransform and will light spurious cues.** A common pattern when building draggable game pieces is to show a visual cue on the would-snap target while the piece is held — a halo around the nearest matching slot, a scaled-up "this is where it'll land" indicator. The natural place to drive this is from the piece's `UpdateEvent`, calling some local hit-test function each frame. The trap: that `UpdateEvent` runs on EVERY device, not just the one dragging the piece. Remote devices receive the piece's position via `SyncTransform` (sampled at ~10Hz) and run the same hover detection on their local view — which drifts a few cm from the dragging device's view because of sampling + ownership transitions. The remote devices end up lighting DIFFERENT halos than the dragger sees, and those halos can persist past the snap commit (because the next frame's hover detection on the remote re-lights them). Worse, "fixing it" by clearing halos on slot-index change only fixes the moment-of-snap — the next frame's `UpdateEvent` on the remote mirror re-lights a halo based on its drifted position. **Rule:** ANY local-only UX cue driven by a dragged shared piece must be gated by `if (this.syncEntity.doIOwnStore())`. The cube's owner is the device actively interacting with it; halos are *for* that user, not for remote spectators. Spectators see the piece move via SyncTransform — that's sufficient cross-device feedback. The same applies to magnetic-snap-during-drag, target highlighting, and any other "show me where this is heading" cue. See the `SnapToSlotPiece.ts` recipe header for the working pattern.
-- **Slot-anchored position bypasses the SyncTransform race at snap commit.** When a draggable shared piece commits a snap, the natural code path on the owner is: (1) `setWorldPosition(targetPos)`, (2) `slotIndexProp.setPendingValue(N)` to mark the slot filled, (3) `tryRevokeOwnership` to let the next player grab. `SyncTransform` broadcasts position at ~10Hz, NOT at the moment of `setWorldPosition`. The just-set snapped position may not reach remotes before step (3) revokes ownership. Worse, a stale mid-drag `SyncTransform` message from BEFORE the snap can arrive on the remote AFTER `slotIndex` already changed — overwriting the snapped position with the old drag position. Symptom: both devices show "Placed: N/M" matching (because `filledSlotsJson` and `slotIndex` both replicate reliably via StorageProperty), but the cubes appear in different positions on different devices. **Fix:** treat the discrete `slotIndex` StorageProperty as the authoritative position source. On `slotIndex.onAnyChange`, every device locally looks up the slot's world position (from its own target list, identical across devices) and `setWorldPosition`s the piece there. The cube's WORLD POSITION is now derived from the slot index on every device, not transmitted via SyncTransform. SyncTransform still handles smooth mid-drag motion, but the final snapped pose is determined by the discrete state property. Belt-and-suspenders: in the piece's `UpdateEvent`, if `slotIndex >= 0 && !isBeingManipulated && drift > threshold`, re-snap to the slot's world position — corrects any stale SyncTransform message arriving after the slot change. See the `SnapToSlotPiece.ts` recipe.
-- **Reset-style host-arbitrated state changes (clear-all-pieces) rely on the StorageProperty `onAnyChange` path, not local events.** A common multiplayer pattern: the host owns a top-level state (`currentLevel: manualInt`, `selectedCharacter: manualInt`, `gamePhase: manualString`). When that state flips to a "reset" value (-1, `"none"`, etc.), every device must tear down all derived entities (pieces, ghosts, placed items). The trap: the host-side code reads "the state changed → clean up locally," which works ONLY on the host. Remote devices observe the change via the `onAnyChange` handler on the StorageProperty — that's the canonical signal for every device. Each entity (e.g. each placed piece) should subscribe to the host's state property in its `onSyncReady` and, when the state changes to the reset value, the OWNING device of the entity calls `syncEntity.destroy()`. The `doIOwnStore()` guard is mandatory — non-owners shouldn't call destroy (that's the network's job to cascade). For ghost / blueprint visuals that are local-only (not networked entities), the local controller can scrub its own state on the same `onAnyChange` handler. Symptom of getting it wrong: host's screen clears on reset, remote screens keep showing the old entities. **Don't reach for a parallel local-side `Event<T>` fan-out** ("the owner fires an immediate event for itself to react synchronously"); SyncKit's `onAnyChange` runs on every device including the owner and is the right channel for clear-all-instances semantics. Local events are a workaround for a problem you should solve by using the SyncKit path correctly.
-- **`getUsers()` returns the live user count — one entry per connected user (1 pane → 1, 2 panes → 2). Use it for the peer count and for sorted-index role assignment**, recomputing on `onUserJoinedSession` / `onConnected` as peers arrive. The real thing to handle is **late joiners**: one-shot `sendEvent` announces are NOT replayed to a pane that joins later, so if earlier panes broadcast a one-time "I'm here" / role / seed announce in their session-ready callback, a later joiner never hears it. **Fix — presence/announce handshake:** re-broadcast your announce when you receive a *new* peer's announce, so the newcomer learns about everyone already present. That re-broadcast MUST be guarded against the synchronous self-echo (§6.7): add your own id to the dedup `Set` *before* the first broadcast and `return` on already-known ids *before* re-broadcasting, or it recurses into `RangeError: Maximum call stack size exceeded`. Reference: `references/scripts/TurnTakingGame.ts` (`onReady`, `onPresenceReceived`).
-- **`SessionController.onUserJoinedSession` does NOT fire for the local user.** Confirmed in `SessionController.ts` `_onUserJoinedSession` / `_trackUser` — the local user is registered in `_onConnected` before this event handler ever runs, so the dedup-by-already-known-user check returns `false` and the event never invokes. **Implication:** if you wire your lobby's "current player count" exclusively to `onUserJoinedSession`, the first joiner's local count stays at 0 even though it should be 1. **Fix:** seed counts from `onConnected` (which delivers `connectionInfo.localUserInfo + externalUsersInfo` together at connection time), then increment via `onUserJoinedSession` for subsequent *remote* arrivals. With the presence-handshake pattern above, "current count" is the size of the presence Set, which is updated by both code paths naturally — no special-casing the local user.
-- **Handle players — and especially the host — leaving mid-session.** Documented (`sync-entity.mdx`): a `persistence:"Owner"` entity auto-destroys when its owner leaves; a `persistence:"Session"` entity's *state* survives while ≥1 user remains; `onOwnerUpdated` fires on ownership change; `SessionController.onHostUpdated` fires when the host re-elects (e.g. the host left). Apply by concern:
-  - **Per-player visible content** (avatar, name tag, cursor): spawn with `persistence:"Owner"` so it auto-cleans on disconnect. For a departed player's *slice* in a shared store (per-`connectionId` hand pose, team-registry slot), remove it on `SessionController.onUserLeftSession`.
-  - **Shared authoritative state** (scores, game phase, team registry): use `persistence:"Session"` so it survives any single departure. But if the **owner** of that entity leaves, the store can be left **writer-less** — non-owner `setPendingValue` is silently dropped (see above), so writes stall. Have a surviving client re-establish a writer: on `onUserLeftSession` / `onHostUpdated`, if `!syncEntity.isStoreOwned()` and you're the surviving authority (e.g. `isHost() === true`), call `tryClaimOwnership()`; react via `onOwnerUpdated` to re-bind.
-  - **Host migration:** host-only logic (host-authoritative writes, one-time spawns, arbitration) must re-check on `onHostUpdated`, not only at init — the newly-elected host has to pick up the role. (Same mitigation the host-gating pitfall calls out.)
-  - **Caveat:** whether ownership reassigns *automatically* when an owner leaves isn't documented and may differ between mock-preview and real hardware; the robust pattern is the explicit re-claim above, verified on-device.
-- **Non-host clients still need a per-frame UI tick for synced countdowns and other rate-varying displays.** Easy footgun: the natural place to compute "remaining seconds = endsAt - getServerTimeInSeconds()" is inside an `UpdateEvent` gated by `if (!this.syncEntity.doIOwnStore()) return` — that's correct for *state transitions* (firing endRound at expiry) but wrong for *UI updates*. The non-owner pane's `applyLocalUI`-equivalent only re-runs when a StorageProperty changes, so its visible timer text freezes between transitions while the owner's counts down. **Fix:** split the UpdateEvent in two — an all-clients section (no owner gate) that refreshes the UI text every frame from the owner-broadcast value (see §7 `SyncedTimer`'s `broadcastRemaining` pattern), and an owner-only section gated by `doIOwnStore()` that handles state transitions. Cross-reference the existing server-time pitfall further up this section: the owner-broadcast value is also what cures the per-pane drift in mock-preview.
-- **"Host requires authentication" warning in Lens Studio Preview is expected — not a sync failure.** Every multiplayer-mode preview run emits `W (@QNetworkAccessManager thread) stream N finished with error: "Host requires authentication"` once on session create. Cause: the Connected Lens transport tries to hit the real Snap multiplayer server for OAuth, can't authenticate (no on-device login flow in Lens Studio), and gracefully falls back to the mocked-online session. SyncEntities, networked events, `getServerTimeInSeconds()` (per-pane in mock as noted above), and colocated setup all keep working through this fallback. **Ignore the warning in Preview;** it will resolve on real Specs hardware once the device's Snap account auth flows through. Don't gate sync setup on the absence of this line in your readiness checks.
-- **`EnableOnReady` fires at *materially different times* between `START_MENU` and `MULTIPLAYER` modes — scripts under it cannot assume a consistent boot order.** Scripts placed under `ColocatedWorld / EnableOnReady` run their `onAwake` (and any chained `notifyOnReady` callbacks) at the moment that subtree is flipped on. In `MULTIPLAYER` mode that's ~1 s after the Lens loads, simultaneously on every pane. In `START_MENU` mode it's *the moment that pane's user clicks the Multiplayer button on the SyncKit StartMenu* — i.e., panes can boot seconds apart. The second pane joins an already-connected session, and `SessionController.onConnected` / `onHostUpdated` may have already fired on the first pane before the second pane's script even exists, so `onConnected.add(...)` calls in `onAwake` will silently miss those firings. **Fix:** combine event subscriptions with a per-frame retry inside `UpdateEvent`. The retry's gate is the same as the event handler's body (e.g. `if (this.isInitialized) return; if (this.syncEntity?.doIOwnStore() && ...) { initialize() }`). Don't rely on event-only triggers for any logic that needs to fire on the "I am authoritative now" transition.
-- **Runtime-preview MCP tools (`QueryRuntimeSceneTool`, `CaptureRuntimeViewTool`, `PreviewInteractTool`) install their Lens-side packages themselves.** If they're unavailable, fall back to a screenshot + `scene-graphql` + logs. This is verification-toolchain detail, not a SyncKit API.
+0. **Verify the build you hand over.** If you edited the scene or any script after your last two-pane G1 + G2 pass, run §11.3–§11.4 again first.
+1. `ConnectedLensMonitorTool {action: "stop"}`.
+2. Close the extra Previews you opened (`closePreview`), unless the user wants them.
+3. Close the monitor panel if you opened it.
+4. Restore `startMode = START_MENU`, remove debug prints, and save the project with `ls-clad:editor-api`'s `scripts/save-project-safe.ts` (ExecuteEditorCode `path`) — an inline `project.save()` is not the handoff save; confirm it reports saved.
+5. Run `ls-clad:specs-sync-kit-validator` (`mode: pre-handoff`).
+
+In the report, include one row per gate:
+
+| Gate | Status | Monitor evidence (user count, host, entityId → owner / value) | Per-pane evidence (pane → query result) | Edited after this check? (must be no) |
+|---|---|---|---|---|
+
+## Report
+
+Append to the build handoff. Never infer a value; use `unknown` or `false` when
+a tool result did not establish it.
+
+Use the installer’s evidence contract; record any `recipes_copied`.

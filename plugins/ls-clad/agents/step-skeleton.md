@@ -1,11 +1,12 @@
 ---
 name: step-skeleton
-description: Spawn to run the skeleton step of a Specs build: create the unit roots and place the proxy meshes at their planned poses so the user can see the real layout minutes into the build, before any AI asset or script exists.
+description: "Spawn to run the skeleton step of a Specs build: create the unit roots and place the proxy meshes at their planned poses so the user can see the real layout minutes into the build, before any AI asset or script exists."
 model: inherit
 tools:
   - Skill
   - ToolSearch
   - Read
+  - Write
   - Bash
   - mcp__lens-studio__VirtualScene
   - mcp__lens-studio__GetBoundingBox

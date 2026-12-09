@@ -57,27 +57,13 @@ this.hitTestSession.hitTest(rayStart, rayEnd, (result) => {
 })
 ```
 
-### Typical hit test using IK targeting interactor (Specs)
+### Hit test along an InteractionKit interactor ray (Specs)
 
-```typescript
-import { IK } from 'InteractionKit.lspkg/IK'
-
-this.createEvent('UpdateEvent').bind(() => {
-  // Get the currently active targeting interactor (the hand pointing at something)
-  const primaryInteractor = IK.InteractionManager
-    .getTargetingInteractors()
-    .shift()
-
-  if (primaryInteractor && primaryInteractor.isActive() && primaryInteractor.isTargeting()) {
-    const rayStart = primaryInteractor.startPoint
-    const rayEnd   = primaryInteractor.endPoint
-
-    this.hitTestSession.hitTest(rayStart, rayEnd, (result) => {
-      if (result) this.placeObject(result.position, result.normal)
-    })
-  }
-})
-```
+To cast from the hand/ray the user is pointing with, read the interactor's ray endpoints from
+InteractionKit and pass them to `hitTestSession.hitTest(rayStart, rayEnd, cb)` as in the camera-gaze example below. The
+interactor members, how to obtain the active one, and their lifecycle are owned by the
+installed InteractionKit docs (`/ensure-package-installed InteractionKit`, then its
+components and lifecycle topics); do not write them from memory.
 
 ### Typical hit test in UpdateEvent (camera gaze, Specs)
 

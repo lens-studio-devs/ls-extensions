@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // normalize_glb.js — Bake a size correction into GLB vertices so every downstream
-// SceneObject runs at unit scale. Used by /build-mesh's FAST3D pipeline when the
+// SceneObject runs at unit scale. Used by /build-mesh's SPECS pipeline when the
 // orchestrator supplies a target_size_cm.
 //
-// Why: FAST3D's natural output is often human-scale (~100 cm). The temptation is
+// Why: SPECS natural output is often human-scale (~100 cm). The temptation is
 // to compensate downstream with `transform.setLocalScale(0.12)`. That leaks the
 // scale into every component on the node — ColliderComponent.shape.size reads
 // local units, so a 12 cm collider becomes 144 cm in world space. Hard Rule 6.2.
@@ -25,13 +25,13 @@
 //
 // --max-dim:  uniform scale; chosen so max(aabb_cm) === cm.
 // --target:   per-axis scale; resulting aabb_cm matches exactly. Use sparingly
-//             (warps proportions). Prefer --max-dim for organic FAST3D output.
+//             (warps proportions). Prefer --max-dim for organic SPECS output.
 // --yaw:      bake a rotation (degrees, about world +Y) into the GLB so the mesh's
 //             canonical facing is part of the ASSET, not a per-caller fixup. Prepends
 //             the rotation to each root node's transform — rotates the node, not the
 //             vertices, so normals/tangents stay correct and any hierarchy is honored.
-//             Use --yaw=180 to turn an asset that imports facing +Z to face Lens
-//             Studio forward (-Z).
+//             Use --yaw=180 to turn an asset that imports facing +Z to face the
+//             canonical asset front (-Z).
 // --rotate:   rx,ry,rz euler degrees (applied Rz∘Ry∘Rx) for arbitrary orientation —
 //             e.g. an externally-authored mesh lying on its side. General form of --yaw.
 // --mark-canonical: stamp asset.extras.lsCanonical = {forward_axis:-Z, upright, grounded,
@@ -39,12 +39,12 @@
 //             with analyze_glb.js --orient-meta). Pass only AFTER verifying the result
 //             faces -Z (a render + look).
 //             NOTE: the rotation *value* must be known by the caller — deterministic for
-//             our own backends, but for FAST3D / externally-authored meshes the front has
+//             our own backends, but for SPECS / externally-authored meshes the front has
 //             to be detected first (render + identify). These tools apply and record the
 //             rotation; they do not decide it.
 // --ground:   foot-on-floor — translate the roots so the (scaled) world min-Y lands
 //             on 0. This unifies the per-backend origin convention: voxel static
-//             already bottom-centers, but FAST3D and procedural center on the origin
+//             already bottom-centers, but SPECS and procedural center on the origin
 //             (so half the mesh sits below y=0). With --ground every backend returns
 //             a mesh that rests ON the ground plane, so a caller placing it at
 //             (x, 0, z) gets feet-on-floor instead of half-buried. Composable with
@@ -386,7 +386,7 @@ const binPad = (4 - (binBuffer.length % 4)) % 4;
 const binPadded = binPad > 0 ? Buffer.concat([binBuffer, Buffer.alloc(binPad)]) : binBuffer;
 // Stamp the canonical-orientation marker so downstream skills know this mesh is
 // already oriented (read via analyze_glb.js --orient-meta). Caller passes this only
-// after verifying the result faces LS forward (-Z).
+// after verifying the result faces the canonical asset front (-Z).
 if (flags['mark-canonical']) {
     jsonData.asset = jsonData.asset || {};
     jsonData.asset.extras = jsonData.asset.extras || {};

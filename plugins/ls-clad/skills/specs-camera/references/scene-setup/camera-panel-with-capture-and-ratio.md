@@ -3,46 +3,12 @@ Copyright 2026 Specs Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Camera Panel — Live Feed + Freeze-Frame Capture + Ratio Crop
+# Camera capture + ratio crop — engine recipe
 
-The fuller "viewfinder + photo" pattern paired with
-[scripts/CameraSetup.ts](../scripts/CameraSetup.ts).
-
-Two side-by-side image panels:
-
-- **Left** — live camera feed (streams every frame).
-- **Right** — captured still (frozen via `Texture.copyFrame()`).
-
-A button bar below cycles aspect ratios (`16:9 → 4:3 → 1:1`) by changing
-the crop, not the panel scale, and triggers capture.
-
-The script builds the entire UI from a single SceneObject at runtime — the
-scene side is just the root and a handful of asset references.
-
-## Scene hierarchy at edit time (minimum)
-
-```
-Scene
-├── Camera Object                 (Camera, Perspective)
-├── Device Tracking               (DeviceTracking, Mode: World)
-└── CameraSetup                   (SceneObject — script attaches here)
-    └── ScriptComponent: CameraSetup
-```
-
-## Runtime hierarchy (what the script creates)
-
-```
-CameraSetup
-└── Canvas                        (Component.Canvas, World units, 40×30 cm)
-    ├── BackPlate                 (SUIK BackPlate, dark, 40×30 cm, z=-0.1)
-    ├── LiveFeed                  (SceneObject, z=+0.1)
-    │   └── ScreenTransform + Image  (renderOrder=10, baseTex = cropTexture)
-    ├── Captured                  (SceneObject, z=+0.1)
-    │   └── ScreenTransform + Image  (renderOrder=10, baseTex = frozen copy)
-    └── ButtonBar
-        ├── Capture button        (SUIK Button "Primary", Capsule)
-        └── Ratio button          (SUIK Button "Secondary", Capsule)
-```
+Engine-level knowledge for a live viewfinder with freeze-frame capture and an
+aspect-ratio crop. The panel and its controls are UI: build them with
+[specs-build-ui](../../../specs-build-ui/SKILL.md) from the installed UIKit docs
+and examples. This page holds only the camera side.
 
 ## Required assets
 
@@ -56,33 +22,6 @@ CameraSetup
 
 To make the crop texture: **Asset Browser → + → Texture → Screen Crop
 Texture** (the variant whose `control` is a `RectCropTextureProvider`).
-
-## Wiring on the `CameraSetup` ScriptComponent
-
-| Input             | Reference                                                  |
-| ----------------- | ---------------------------------------------------------- |
-| `camModule`       | `CameraModule` asset                                       |
-| `imageMaterial`   | Base `ImageMaterial` (will be cloned per panel)            |
-| `cropTexture`     | `ScreenCropTexture` asset                                  |
-| `cameraSelection` | `Default_Color` (editor) / `Right_Color` (device)          |
-
-## Runtime flow
-
-1. `OnStartEvent` → `buildUI()` creates the Canvas, BackPlate, two
-   Images, and the SUIK button bar.
-2. `applyRatio()` resizes both Image `ScreenTransform`s to the target
-   aspect (panel size).
-3. `startCameraStream()` calls `CameraModule.createCameraRequest()`,
-   `requestCamera()`, wires the crop provider's `inputTexture` to the
-   live camera texture, and assigns `cropTexture` to the **live**
-   panel's material `baseTex`. An empty `onNewFrame` handler keeps the
-   pipeline warm.
-4. `applyCrop()` writes the crop rectangle based on source vs. target
-   aspect — the only thing that actually changes when ratios cycle is
-   the crop rect (and the panel size).
-5. `capturePhoto()` calls `cropTexture.copyFrame()` (falling back to
-   `cameraTexture` if no crop) and assigns the frozen `Texture` to the
-   right panel's `baseTex`. The left panel keeps streaming.
 
 ## Key formulas — aspect-correct crop
 
@@ -103,29 +42,20 @@ cropRect.bottom = -halfH;
 cropRect.top    =  halfH;
 ```
 
-## Why this layout (and not other things I tried first)
+## Engine gotchas (learned the hard way)
 
 These are the failure modes that pushed the design here — keep them in
 mind if you start changing it:
-
 - **Don't use `RenderMeshVisual` planes** for the panels. They render
   in world space and ignore `ScreenTransform`, which makes layout fight
   you. Use `Component.Image` + `ScreenTransform` on an empty
   SceneObject.
-- **Don't use SUIK `Frame` with `FlexLayout`** to host the camera
-  images — the Image children do not receive a sized Canvas context
-  from inside a Frame, so they render at full screen.
 - **Do use a world-space `Canvas`** as the parent: `unitType = World`,
   `offsetUnit = World`, `setSize(new vec2(40, 30))`. That is what gives
   the child `ScreenTransform`s a cm-based coordinate system.
 - **Position with `ScreenTransform.offsets`, not Transform xy.**
   `ScreenTransform` overrides the Transform's x/y every frame. Set
   `offsets.left/right/bottom/top` in cm.
-- **Z and renderOrder both matter.** Push image SceneObjects to
-  local `z = 0.1` *after* attaching components (so ScreenTransform
-  doesn't reset it), call `image.setRenderOrder(10)`, and put the
-  BackPlate at `z = -0.1`. Without both you'll get z-fighting or the
-  BackPlate covering the images.
 - **Clone the material per panel.** Each Image needs its own
   `mainMaterial` instance so they don't share a `baseTex` — otherwise
   capturing into the right panel also replaces the left.
@@ -144,11 +74,6 @@ mind if you start changing it:
   (`mat.mainPass.ENABLE_BASE_TEX = true` via Editor API, or toggle it in
   the material inspector). Clones inherit the define from the source.
   Symptom: live feed panels are solid white squares.
-- **Wait one `onNewFrame` before reading the texture.** Right after
-  `requestCamera()` the camera texture exists as a handle but the GPU
-  hasn't filled it yet — most obviously in editor. If you encode or
-  upload the texture immediately you'll get a blank/uninitialized
-  JPEG. Await a single frame first, then read it.
 - **`Base64.decode(b64)` returns bytes directly** — assign it to a
   `Uint8Array`. Don't loop `charCodeAt` over a string; that pattern
   comes from generic JS code and is unnecessary here.
@@ -172,8 +97,3 @@ mind if you start changing it:
   frame for the captured panel, copy from `cropTexture`
   (`cropTexture.copyFrame()`) so the snapshot reflects the currently
   selected ratio.
-- **SUIK Button + ElementContent is the control surface.** Don't
-  build raw mesh / material / Interactable buttons; use
-  `Button.getTypeName()` + `ElementContent.getTypeName()`, and call
-  `button.setVariant({theme: "System3", shape: "Capsule", style: "Prism" | "Secondary" | "Ghost"})`
-  before `initialize()`.

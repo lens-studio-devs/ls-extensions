@@ -28,7 +28,7 @@ Attribute Lens Studio Preview frame time to concrete project systems. First make
 Before tracing, inventory:
 
 - scene roots, cameras, render targets, render layers, lights, and environment;
-- package roots such as InteractionKit (IK), SyncKit, WorldQuery, ML, Remote Services, WebView, audio, networking, storage;
+- package roots such as InteractionKit (IK), SyncKit, WorldQuery, ML, Remote Services, audio, networking, storage;
 - large renderables, text/UI, gaussian splats/4DGS, VFX, particles, animated/skinned rigs;
 - scripts with update loops, timers, polling, network callbacks, or interaction gates;
 - user journeys normally activated by gestures, speech, body/person tracking, scanning, movement, network state, or time.

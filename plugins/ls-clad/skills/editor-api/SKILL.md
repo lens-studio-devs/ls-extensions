@@ -127,7 +127,7 @@ const Preset = await import("LensStudio:Preset");
 const Preview = await import("LensStudio:Preview");
 ```
 
-Grep `declare module "LensStudio:` in the active `Support/editor.d.ts` for the public-typed module list. Hidden/internal modules that are absent from `Support/editor.d.ts` must not appear as string-literal imports in generic snippets. If a specialized workflow has already verified a hidden module is needed and runtime-loadable, avoid a literal specifier and handle failure explicitly:
+Search the active `Support/editor.d.ts` for `declare module "LensStudio:` to get the public-typed module list. Hidden/internal modules that are absent from `Support/editor.d.ts` must not appear as string-literal imports in generic snippets. If a specialized workflow has already verified a hidden module is needed and runtime-loadable, avoid a literal specifier and handle failure explicitly:
 
 ```ts
 const importEditorModule = async (name: string): Promise<any> => await import("LensStudio:" + name);
@@ -146,22 +146,22 @@ Each gotcha is encoded as JSDoc on the relevant class/property in `editor.d.ts`.
 
 1. **`vec3` is required for position/rotation/scale** (`new vec3(...)`, never `{ x: 10 }`); the position getter returns a *copy* — assign a fresh `vec3` back. See JSDoc on `Editor.Model.TransformEntity`.
 2. **Rotation is `vec3` Euler in degrees** (not radians, not quaternion). `Editor.Transform` constructor requires all three `vec3` arguments.
-3. **`addComponent` / `getComponent` keys come from `ComponentNameMap`.** Wrong string → runtime `EntityRegistry::create failed. Unknown entity type "…"`. Grep `interface ComponentNameMap` in `editor.d.ts` for the canonical list.
+3. **`addComponent` / `getComponent` keys come from `ComponentNameMap`.** Wrong string → runtime `EntityRegistry::create failed. Unknown entity type "…"`. Search `editor.d.ts` for `interface ComponentNameMap` to get the canonical list.
 4. **Always wrap in try/catch — return errors as strings:** `return \`Failed: ${e.message}\``.
 
 ## API Reference Lookup
 
-`editor.d.ts` is the canonical source. **Never read the full file** — Grep for the symbol you need. It lives at `<project>/Support/editor.d.ts`. Do **not** fall back to the app bundle's copy — version-pinned and macOS-only.
+`editor.d.ts` is the canonical source. **Never read the full file** — search it with `grep` for the symbol you need. It lives at `<project>/Support/editor.d.ts`. Do **not** fall back to the app bundle's copy — version-pinned and macOS-only.
 
 Always pass context flags so JSDoc + class body come back in one call:
 
 ```
-Grep pattern="class SceneObject" path="<project>/Support/editor.d.ts" -B 30 -A 60 output_mode="content"
+grep -n -B 30 -A 60 'class SceneObject' <project>/Support/editor.d.ts
 ```
 
 Tune `-A` to class size — 40 for most components; 60–120 for `SceneObject` / `Project`. `-B 30` catches `@example` blocks. If the class is bigger than your window, follow up with `Read offset=<matched-line> limit=200`.
 
-`IModel`, `IEntityRegistry`, etc. are declared as `class` (not `interface`), even though looked up via `pluginSystem.findInterface(...)`. Grep `class IModel`, not `interface IModel`.
+`IModel`, `IEntityRegistry`, etc. are declared as `class` (not `interface`), even though looked up via `pluginSystem.findInterface(...)`. Search for `class IModel`, not `interface IModel`.
 
 **Namespace rules — do not guess, do not flip the `I`-prefix:**
 

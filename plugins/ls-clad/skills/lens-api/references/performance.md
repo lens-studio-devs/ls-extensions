@@ -9,22 +9,29 @@ SPDX-License-Identifier: Apache-2.0
 
 Lenses run on mobile devices with limited resources. Optimizing for performance ensures smooth 60fps experiences across all devices.
 
+This file covers assets, rendering, and profiling. For Specs Lenses, the script-level
+rules — native-call cost, allocations, object shape, per-frame gating, lifecycle — are in
+`js-performance-rules.md`; the rule IDs cited below (`PF3`, …) resolve there.
+
 ## Frame Rate Optimization
 
 ### Avoid Per-Frame Allocations
 
+Getters like `getLocalPosition()` return a fresh `vec3` each call, and vector methods like
+`.add()` allocate another (`PF3`, `PF11`). Mutate the one value you already have.
+
 ```typescript
-// BAD: Creates new vec3 every frame
+// BAD: three allocations per frame — the literal, the getter result, and .add()'s result
 onUpdate() {
     const offset = new vec3(0, 1, 0);
     transform.setLocalPosition(transform.getLocalPosition().add(offset));
 }
 
-// GOOD: Reuse pre-allocated objects
-private readonly offset = new vec3(0, 1, 0);
-
+// GOOD: one allocation per frame (the getter), mutated in place with scalar math
 onUpdate() {
-    transform.setLocalPosition(transform.getLocalPosition().add(this.offset));
+    const p = transform.getLocalPosition();
+    p.y += 1;
+    transform.setLocalPosition(p);
 }
 ```
 
@@ -129,26 +136,32 @@ this.distantObject.enabled = false;
 
 ## Script Performance
 
-### Avoid String Operations in Loops
+The examples below are the common cases. The full rule set, with a pre-merge checklist, is
+in `js-performance-rules.md`.
+
+### Avoid String Building Per Frame
+
+Every string build allocates, whether by `+=` or by an array + `join` (`PF4`). Rebuild
+display strings only when the underlying value changes.
 
 ```typescript
-// BAD: String concatenation in update
+// BAD: rebuilds and re-assigns the label every frame
 onUpdate() {
-    let result = '';
-    for (let i = 0; i < 100; i++) {
-        result += i.toString();
-    }
+    this.label.text = 'Score: ' + this.score;
 }
 
-// GOOD: Use arrays and join
+// GOOD: rebuild only on change
+private shownScore = -1;
+
 onUpdate() {
-    const parts: string[] = [];
-    for (let i = 0; i < 100; i++) {
-        parts.push(i.toString());
-    }
-    const result = parts.join('');
+    if (this.score === this.shownScore) return;
+    this.shownScore = this.score;
+    this.label.text = 'Score: ' + this.score;
 }
 ```
+
+Better still, update the label from the code that changes the score and drop the
+`UpdateEvent` entirely (`PF2`).
 
 ### Minimize Object Iteration
 
@@ -201,7 +214,8 @@ export class ObjectPool extends BaseScriptComponent {
     }
 
     acquire(): SceneObject | null {
-        for (const obj of this.pool) {
+        for (let i = 0; i < this.pool.length; i++) {
+            const obj = this.pool[i];
             if (!obj.enabled) {
                 obj.enabled = true;
                 this.activeCount++;

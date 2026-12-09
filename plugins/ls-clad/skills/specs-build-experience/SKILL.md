@@ -27,7 +27,7 @@ The heavy per-step doctrine lives in the step skills (`/specs-plan-experience`, 
 Read the `HANDOFF_PAYLOAD` (its shape is defined by the router — see `lens-studio-router`):
 - `mode` — `full` (default; absent counts as full) or `fix`.
 - `request` / `original_request` — verbatim user text.
-- `project_path`, `platform`, and the environment fields the router set — including `lens_studio_version`, which the **ui** step needs to version-gate the checked-in helper (thread it through; see §2).
+- `project_path`, `platform`, and the environment fields the router set — including `lens_studio_version` (thread it through; see §2).
 - `issues[]` — present only for `mode: fix`.
 - `init_task` or `init_result` — optional current invocation supplied by the
   router. Reuse it; never dispatch a second init. Neither supplied means this
@@ -146,7 +146,20 @@ Run a **readiness loop**, not a march through groups: after every returned paylo
 
 - **Start (one message, FIRST):** spawn plan-assets immediately and reuse the inherited init task/result. Only when neither was supplied, spawn plan-assets ∥ init in that same message, before project inspection of your own. Any `.clad/steps/` captures left from a prior session carry a different `session_id` — ignore them rather than read them as this build's payloads; fix-mode runs legitimately read the prior build's captures. Continue planning while init runs; validate its returned result using §3 before releasing editor work.
 - **On plan-assets (one message):** **plan** ∥ sfx ∥ music; also proxy ∥ meshes ∥ icons if init has passed. Otherwise dispatch that editor-using asset wave as soon as init passes. Omit an asset step only when the manifest has no assets of that type.
-- **On plan + init (one message):** **ui** ∥ **scripts** — both build against `plan.ui_api` (§3). Disjoint output dirs (`ui` owns the `*UI.ts` files + `UIKitHelpers.ts`, `scripts` owns everything else in `Assets/Scripts/`); they reconcile against the icon/ui/mesh payloads from `.clad/steps/` themselves (§3).
+- **On plan + init (one message):** check the package names in `plan.script_plan.packages` with
+  `specs-package-catalog/tools/validate_handoff.py --plan <plan.json>`; unknown
+  or duplicate names return to planning. An examples companion it reports as not
+  selected is noted for the build report, never added: the plan owns package
+  selection. Install each selected package once
+  through `ensure-package-installed` ([handoff](../specs-package-catalog/references/handoff.md#plan-to-implementation)),
+  then collect their docs **once for the whole build** with one
+  `ensure-package-installed/actions/collect-package-docs.ts` call naming every
+  selected package ([one read per build](../ensure-package-installed/SKILL.md#one-read-per-build)).
+  Hand each step **only the `packages[]` entries it uses** as `package_docs`
+  (the spawn template's per-step column says which: UIKit to `ui`, the packages
+  its non-UI files use to `scripts`, SyncKit-when-installed or `[]` to the
+  bootstrap halves). A step reads only the files it is given; an unneeded docs
+  file in a prompt is paid for in every turn of that step. Then **ui** ∥ **scripts** — both build against `plan.ui_api` (§3). Disjoint output dirs (`ui` owns the `*UI.ts` files and its UI helpers, `scripts` owns everything else in `Assets/Scripts/`); they reconcile against the icon/ui/mesh payloads from `.clad/steps/` themselves (§3).
 - **On proxy + init + plan:** spawn **skeleton** (it places against `plan.spatial_layout`) — the user sees the layout here, minutes in.
 - **On ui + skeleton:** **bootstrap-ui — do not wait for scripts.** It holds the scene surface while scripts holds only `.ts` files.
 - **On scripts + ui (one message with the above if both are ready):** **audit-static** — filesystem-only, so it overlaps the rest of the bootstrap.
@@ -159,7 +172,7 @@ Typical shape: the post-plan-assets wave runs six-wide (plan + five asset steps)
 
 **Draft the next spawn prompts while you wait, not after the notification.** Your own token generation between a step's return and the next spawn sits directly on the critical path. While a dependency is still running you are idle: use that window to draft the dependent step's spawn prompt from the payloads you already hold, leaving a hole for the one field the running step will add (e.g. draft `ui`'s prompt from the plan while `icons` runs, then paste `imported[]` and spawn within seconds of the icons notification). When a notification arrives, the target sequence is: validate from disk (one Bash line), fill the hole, spawn — not compose-from-scratch.
 
-**The final scene-writing step saves — you audit, you don't save.** `bootstrap-scripts` (the last bootstrap half) and any scene-touching fix agent hold `ExecuteEditorCode` and end with `const model = pluginSystem.findInterface(Editor.Model.IModel); model.project.save();` as their last action (the save lives on the **project** — `model.save()` does not exist). `skeleton` and `bootstrap-ui` do structure-only work and do **not** save — the build persists once, when `bootstrap-scripts` runs, and only `bootstrap-scripts` (and fix agents) report `project_saved`. Treat a returned `project_saved: false` as a **defect to route back to that step**, not a to-do to absorb — and still verify it landed, because an unsaved build exists only in the running editor session.
+**The final scene-writing step saves — you audit, you don't save.** `bootstrap-scripts` (the last bootstrap half) and any scene-touching fix agent hold `ExecuteEditorCode` and end by running `<skill-dir>/../editor-api/scripts/save-project-safe.ts` by `path` as their last action, not a bare `model.project.save()`. `skeleton` does not save; `bootstrap-ui` saves without reporting it; only `bootstrap-scripts` (and fix agents) report `project_saved`. Treat a returned `project_saved: false` as a **defect to route back to that step**, not a to-do to absorb — and still verify it landed, because an unsaved build exists only in the running editor session.
 
 **The post-bootstrap recompile and baseline capture belong to `bootstrap-scripts`, not to you.** It holds `RecompileTypeScriptTool`, both capture tools and `RunAndCollectLogsTool`, and its exit criteria are apply → recompile → save → baseline capture (+ a log read when the capture fails). Your gap between its return and the `audit-runtime` dispatch should be exactly *read verdict + dispatch* — the step already has the tools to save, recompile, and capture.
 
@@ -260,10 +273,11 @@ asset_manifest:
   icons:      [<name>.png, …]
   ui_modules: [<ExperienceName><PanelName>UI.ts, …]
   scripts:    [<ExperienceName>Main.ts, …]
-backend_deviations: [{mesh: <Name>.glb, backend: fast3d, reason: <user's words>}, …]
+backend_deviations: [{mesh: <Name>.glb, backend: voxel, reason: <user's words>}, …]
 ui_packages:   # forwarded from the ui step (specs-build-ui Verify evidence)
-  UIKit: {installed_version: <version | unknown>, contract: references/uikit-4.0.md, imports_verified: <true | false>}
+  UIKit: {installed_version: <version | unknown>, contract: installed UIKit docs, imports_verified: <true | false>}
   InteractionKit: {installed_version: <version | unknown>}
+package_doc_provenance: {}  # merged evidence, per ensure-package-installed's schema
 spatial_layout: |
   <plan spatial layout, verbatim>
 synckit_hygiene: {examples_disabled: <bool>, start_mode: START_MENU, device_tracking_world: <bool>}  # null if SyncKit not installed
@@ -272,6 +286,26 @@ synckit_hygiene: {examples_disabled: <bool>, start_mode: START_MENU, device_trac
 When SyncKit was installed, the bootstrap step returns the `synckit_hygiene` triple (field-notes Hard Rule 8) — carry it into the summary, and **recommend the main agent spawn `ls-clad:specs-sync-kit-validator`** before declaring the build done (a fuller read-only structural check you can't easily self-verify mid-build).
 
 The `ui_packages` block is produced by the UI step (`specs-build-ui` → Verify) — forward it verbatim into the summary so the installed versions and import verification survive regardless of which orchestrator ran; use `{}` when the build has no UI step.
+
+Merge `package_doc_provenance` from every step with the installer's tool, which validates each
+entry against [the evidence contract](../ensure-package-installed/SKILL.md#evidence-for-the-calling-workflow)
+and unions `docs_read`, `documentation_gaps` and `recipes_copied` per package:
+
+```bash
+python3 "<skill-dir>/../ensure-package-installed/tools/check_evidence.py" merge .clad/steps/*.json
+```
+
+`<skill-dir>` is this skill's directory (the folder that holds this `SKILL.md`), as an absolute path.
+
+Put its `package_doc_provenance` in the summary. When it prints `"ok": false`, report each
+`errors` entry (a step's record that breaks the contract) and each `conflicts` entry (two steps
+saw different installed versions) in the build report as unresolved; do not re-run a step only
+to repair its record. Use `{}` when no package docs were consulted.
+
+A time-based visual effect (day/night, lighting or color cycles, growth stages)
+counts as verified only when two Preview captures taken at different points of
+the effect visibly differ (`lens-studio-field-notes` → See-and-fix loop, blind-spot checklist:
+anything animated). Otherwise report it as **unverified**, never as working.
 
 The router runs the post-build See-and-fix verify after you return — your job ends at the report + summary.
 

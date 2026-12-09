@@ -9,11 +9,17 @@ SPDX-License-Identifier: Apache-2.0
 
 # Preview Interaction
 
-Drive the Lens Studio preview with `PreviewInteractTool` — a synthetic puppet hand that fires IK trigger events (`onTriggerStart`, `onTriggerEnd`, etc.) against Interactable components. Discover targets and verify state changes via the **`preview-inspection`** skill (`QueryRuntimeSceneTool`, `CaptureRuntimeViewTool`).
+Drive the Lens Studio preview with `PreviewInteractTool` — a synthetic puppet hand that fires InteractionKit trigger events (`onTriggerStart`, `onTriggerEnd`, etc.) against Interactable components. Discover targets and verify state changes via the **`preview-inspection`** skill (`QueryRuntimeSceneTool`, `CaptureRuntimeViewTool`).
 
-**Scope:** `PreviewInteractTool` targets Specs previews and requires the InteractionKit (IK) — the hand actions are IK-driven and do not apply to mobile/camera Lens Studio projects.
+**Scope:** `PreviewInteractTool` targets Specs previews and requires InteractionKit — the hand actions are InteractionKit-driven and do not apply to mobile/camera Lens Studio projects.
 
-**Lens-side setup:** Hand-action tools install this automatically on first use; the manual setup is the fallback. The Lens needs the `AiPreviewAgentInteract.lspkg` package (which depends on `AiPreviewAgentInspect.lspkg`, `InteractionKit` and `Leaf`) with both `AgentInspectScript` and `AgentInteractScript` components on the same SceneObject (Inspect first, or Interact on a descendant). `AiPreviewAgentInspect` itself has no package dependencies and ships no demo prefab or example scripts — only the bridge scripts — so don't look for a place-in-scene prefab from it. Without `AgentInteractScript`, interaction commands fail with `unknown_command`.
+## Package docs (lens-side hand bridge)
+
+This skill owns the tool-call recipes, the discover-act-verify loop, multiplayer joining, and recovery guidance. The installed `AiPreviewAgentInteract` package (with `AiPreviewAgentInspect`, `InteractionKit`, and `Leaf`) owns the lens-side contract: installation and wiring, every command with its fields and defaults, how targets resolve and are validated, hand state and its compatibility rules, error `reason`s, timeouts, and known limits. Hand-action tools install it automatically on first use, so open the docs when you need a field or default this skill does not list, when a command misbehaves, or when you install by hand:
+
+Run [`/ensure-package-installed`](../ensure-package-installed/SKILL.md) for `AiPreviewAgentInteract` and follow its **Package documentation handoff**: read the README, then the linked topics for the command, default, or troubleshooting case at hand, and re-read them before acting and after context compaction.
+
+Without `AgentInteractScript` on the scene (on the Inspect object or a descendant), interaction commands fail with `unknown_command`; the installed troubleshooting topic covers the fix. Never ship the preview agent in a published experience.
 
 ## Tool
 
@@ -48,13 +54,13 @@ After discovery and inspection (see the `preview-inspection` skill), the interac
 
 - **Name-based lookup as fallback:** For dynamically spawned objects with unstable UIDs, use `name` + `parentName` parameters instead of `uniqueId`. The tool will resolve the object at call time.
 - **`resolvedUniqueId` in responses:** When a `CommandSuccess` response is returned from a name-based lookup, it includes a `resolvedUniqueId` field containing the UID that was actually used. Save this for subsequent calls within the same session to avoid repeated name resolution.
-- **Pinch vs. Poke:** Both fire `onTriggerStart` / `onTriggerEnd` on a target, but IK uses a different trigger pathway for each. Use `Pinch` for pickup/manipulation interactables and for buttons whose `targetingMode` includes Direct or Indirect (the default is `Direct/Indirect`). Use `Poke` for buttons/UI whose `targetingMode` includes `Poke` or `All` — extended-finger push, no pinch. If a `Poke` target times out on `onTriggerStart` while `Pinch` works on the same object, the interactable's `targetingMode` doesn't include Poke; that's expected IK gating, not a tool failure.
+- **Pinch vs. Poke:** Default to `Pinch` for pickup/manipulation interactables and ordinary buttons; use `Poke` only for UI that is meant to be poked. If a `Poke` times out while `Pinch` works on the same object, the target's targeting mode does not accept Poke: that is expected gating, not a tool failure (installed troubleshooting topic, "Poke times out"). `Hover` on a poke-enabled target can also fire its trigger (same topic, "Hover also triggers"), so do not use it to prove hover-only behavior there.
 
 ## Targeting
 
 Two ways to target interactions:
 
-**Interactable-targeted** (`uniqueId`): For objects with an Interactable component. Validates clipping, obstruction, enabled state. Discover targets via the `preview-inspection` skill (`QueryRuntimeSceneTool` with `hasComponents: ["Interactable"]`).
+**Interactable-targeted** (`uniqueId`): For objects with an Interactable component. The package validates enabled state, clipping, and obstruction before acting (installed components topic). Discover targets via the `preview-inspection` skill (`QueryRuntimeSceneTool` with `hasComponents: ["Interactable"]`).
 
 **Coordinate-targeted** (`worldPosition`): For free-space interactions. No validation — the hand goes directly to world coordinates. Read positions via `QueryRuntimeSceneTool { transform { worldPosition } }` or specify coordinates directly.
 
@@ -80,7 +86,7 @@ Pass `hold: true` on Pinch or Drag to keep the pinch engaged. The hand stays hol
 
 ### Throw
 
-Use `releaseMidDrag: true` on Drag to release the pinch while the hand is still moving. The object inherits the hand's velocity.
+Use `releaseMidDrag: true` on Drag to release the pinch while the hand is still moving (the package releases at 80 % of the path).
 
 ```
 1. Drag(uniqueId: "ball", worldPosition: {x:20,y:10,z:0}, durationMs: 300, releaseMidDrag: true)
@@ -109,17 +115,7 @@ Each hand operates independently. Use `handType: "left"` or `"right"` to target 
 
 ### Compatibility
 
-| Action | Free hand | Holding same object | Holding different object |
-|--------|-----------|---------------------|-------------------------|
-| Pinch | Yes | Error | Error |
-| Hover | Yes | Error | Error |
-| Poke | Yes | Error | Error |
-| Drag | Yes | Yes (continues drag) | Error |
-| Rotate | Error | Yes | Error |
-| Release | Error | Yes | Error |
-| Gesture | Yes | Error | Error |
-
-When an action conflicts with the current hand state, the error message tells you exactly what's held and suggests either `Release` or using the other hand.
+Which action is allowed on a free hand, a hand holding the same object, or a hand holding a different object is defined by the installed **components** topic (`interactor_busy`). The error message names what is held and suggests `Release` or the other hand.
 
 ## Batch
 
@@ -143,7 +139,7 @@ Use Batch when a sequence is known in advance. Fail-fast: execution stops at the
 
 **Failure response** — execution aborts at `failedAtIndex`; `skippedSteps` is the un-executed tail. Resolve the `reason`, release any held hand (check `handState`), then re-issue from `failedStep` + `skippedSteps`. See `references/batch-recovery.md` for the full field list and recovery checklist.
 
-**Wait — settle step between batch actions.** Use sparingly: only when a UI element you are about to interact with has just been enabled/revealed by a prior step and may need a frame or two to settle (common with UIKit buttons and sliders that appear in response to state changes). Insert a Wait *before each* interaction whose target was revealed by the previous step — a single flow often needs more than one. Symptom of a missing Wait: `Timed out waiting for onTriggerStart for "<target>"` on the step that follows the reveal. Typical values: 200–500 ms. Not valid outside a Batch. Capped at 10000 ms — exceeding the cap returns an error rather than silently clamping.
+**Wait — settle step between batch actions.** Use sparingly: only when a UI element you are about to interact with has just been enabled/revealed by a prior step and may need a frame or two to settle (common with UIKit buttons and sliders that appear in response to state changes). Insert a Wait *before each* interaction whose target was revealed by the previous step — a single flow often needs more than one. Symptom of a missing Wait: `Timed out waiting for onTriggerStart for "<target>"` on the step that follows the reveal. Typical values: 200–500 ms. Not valid outside a Batch. This tool caps it at 10000 ms (the lens-side `Wait` command allows longer; see the installed components topic) — exceeding the cap returns an error rather than silently clamping.
 
 Example — tap a path option to reveal a slider, drag the slider to reveal a launch button, then tap launch (Wait before both revealed targets):
 
@@ -169,12 +165,12 @@ Example — tap a path option to reveal a slider, drag the slider to reveal a la
 
 ## Multiplayer / Connected Lenses Sessions
 
-Multiplayer Lenses (Connected Lenses / SyncKit) only sync once **every** preview window has joined the session. The **Multiplayer** join button is an **in-Lens UIKit element rendered inside the runtime** — each preview window draws its own copy. So you join the session the same way you trigger any other button: with `PreviewInteractTool` (`Pinch` or `Poke`), **once per preview window**. Use visible Preview panels for every participant: hidden previews such as "Headless Preview" don't join the session.
+In a multiplayer Lens (Connected Lenses / SyncKit) a preview window is a participant only after it has joined the session; a window that hasn't joined sees none of the shared state. The **Multiplayer** join button is an **in-Lens UIKit element rendered inside the runtime** — each preview window draws its own copy. So you join the session the same way you trigger any other button: with `PreviewInteractTool` (`Pinch` or `Poke`), **once per preview window**. Use visible Preview panels for every participant: hidden previews such as "Headless Preview" don't join the session.
 
-**Before interacting with or verifying a multiplayer Lens:**
+**Before interacting with or verifying a multiplayer Lens** (open the panes first with `PreviewPanelTool` `openPreview` and get their exact titles from `listPreviews`; the full verify loop with the Connected Lens Monitor is `ls-clad:specs-sync-kit` §11):
 
 1. Click the **Multiplayer** button in **every** open preview window — discover it per window and trigger it with `PreviewInteractTool`, passing `previewName` so each call lands in the right window. Clicking it in only one window is the most common mistake: a single un-joined window means that participant never connects and its synced state never appears.
-2. Only after all windows have joined will SyncTransform / synced objects exist and converge across previews. Re-discover (UIDs differ per window and may change after joining) before driving the actual Lens interactions.
+2. Re-discover after joining before driving the Lens: objects authored in the scene keep the same uniqueId in every window, but objects spawned at runtime (Instantiator, `createSceneObject`) get different ids per window.
 
 If synced objects are missing, a participant's actions don't propagate, or `not_found` keeps coming back for objects that should be spawned by another player, the most likely cause is an un-joined preview window — **not** a tool failure. Don't keep retrying the Lens interactions; first confirm you've triggered **Multiplayer** in every preview window (one `Pinch`/`Poke` per window via `previewName`), then re-discover and retry.
 
@@ -192,17 +188,18 @@ If synced objects are missing, a participant's actions don't propagate, or `not_
 
 ## Error Recovery
 
-Interaction errors return a `reason` field. Handle by reason:
+Interaction errors return a `reason` field; the installed **components** topic defines each reason and when it is produced. Handle by reason:
 
-| Reason | Meaning | Recovery |
-|--------|---------|----------|
-| `clipped` | Target is outside a scroll view's visible bounds | Drag the ScrollBar or ScrollWindow to reveal it, then retry |
-| `obstructed` | Another object is physically blocking the target | Report to user — may need scene reorganization |
-| `not_found` | No interactable with that uniqueId | Re-run the discovery query — UIDs may have changed after a preview reset |
-| `disabled` | Interactable exists but is disabled | Skip, or check if a prior action should have enabled it |
-| `interactor_busy` | Hand is currently holding an object or mid-interaction | Check `handState` in the error response. Release the held object first, or use the other hand. |
-| `unknown_command` | The Lens-side AgentInteractScript is not installed | Add `AiPreviewAgentInteract.lspkg` and `AgentInteractScript` to the Lens scene |
-| `INTERNAL_ERROR` | Lens-side exception, often surfaces as "Timed out waiting for onTriggerStart" on IK Interactables — known issue, side-effects can land before the timeout | Do not blindly retry uniqueId-targeted IK actions (they may double-apply); fall back to coordinate-targeted (`worldPosition`) actions or report the failure |
+| Reason | Recovery |
+|--------|----------|
+| `clipped` | Target is outside a scroll view's visible bounds: drag the ScrollBar or ScrollWindow to reveal it, then retry |
+| `obstructed` | Another object blocks the target (the message names it): report to the user, since it may need scene reorganization |
+| `not_found` | Re-run the discovery query — UIDs may have changed after a preview reset; the message lists the available interactable names |
+| `disabled` | Skip, or check whether a prior action should have enabled it |
+| `interactor_busy` | Check `handState` in the error response. Release the held object first, or use the other hand |
+| `unknown_command` | The lens-side `AgentInteractScript` is not installed or not awake: follow the installed troubleshooting topic |
+| `invalid_params` | Fix the payload (missing target, bad vector, unknown gesture) |
+| `INTERNAL_ERROR` / `internal_error` | Usually "Timed out waiting for ..." on a trigger or hover event. A late command can still land after the timeout, so **query the scene before resending anything that moves or toggles objects**. The first Pinch right after a preview reset can time out once; retry that one once. For a Poke or Hover timeout, check the target's targeting mode (installed troubleshooting topic). A `worldPosition` action is a fallback only: it skips the clipping and obstruction checks and does not wait for events |
 
 ## Scroll View Pattern
 
@@ -219,7 +216,8 @@ Items inside a scroll view may be clipped. The pre-flight validator catches this
 - **Parallel triggers on scroll view items.** They fight over the hand and timeout. Go sequential.
 - **Ignoring `parentName`** — multiple interactables share the same name.
 - **Ignoring error reasons.** A `clipped` error is actionable — scroll first. A generic timeout tells you nothing.
-- **Joining the multiplayer session in only one preview window.** See the Multiplayer / Connected Lenses Sessions section — one un-joined window stalls the whole session.
-- **Expecting different positions on SyncTransform objects.** Multiplayer-synced objects converge across previews — the last write wins. Stagger interactions to observe each preview's effect independently.
+- **Joining the multiplayer session in only one preview window.** See the Multiplayer / Connected Lenses Sessions section — that window never becomes a participant, so its actions and spawns never reach the others.
+- **Expecting different positions on SyncTransform objects.** Synced objects converge across previews; on an unowned entity several writers race (last write wins — see `ls-clad:specs-sync-kit` §10). Stagger interactions to observe each preview's effect independently.
 - **Driving one preview while debugging another.** `PreviewInteractTool` reports success, but `lsdbg` breakpoints and probes never fire, because the hand ran in a different preview's Lens VM. Pass the `previewName` that `lsdbg attach` returns — see `lens-js-debugger` → [Debugging alongside Lens Studio MCP preview tools](../lens-js-debugger/SKILL.md#mcp-preview-tools).
-- **Trying to interact on a Snapchat (non-Specs) Lens.** `PreviewInteractTool` requires IK; it has no equivalent on mobile/camera previews.
+- **Trying to interact on a Snapchat (non-Specs) Lens.** `PreviewInteractTool` requires InteractionKit; it has no equivalent on mobile/camera previews.
+- **Expecting the puppet hand to be visible.** The package hides the hand mesh while it drives input; judge actions by their effect, and refresh the preview to restore normal hand input (installed troubleshooting topic, "Hand state looks wrong").

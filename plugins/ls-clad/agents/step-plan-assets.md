@@ -1,11 +1,10 @@
 ---
 name: step-plan-assets
-description: "Spawn to run the plan-assets step of a Specs build: classify the experience tier and emit the theme + complete asset manifest fast, so the asset wave dispatches while the full plan is still being written. Pure reasoning, no MCP or file writes."
+description: "Spawn to run the plan-assets step of a Specs build: classify the experience tier and emit the theme + complete asset manifest fast, so the asset wave dispatches while the full plan is still being written. Pure reasoning, no MCP; writes only its step result."
 model: inherit
 tools:
   - Read
-  - Grep
-  - Glob
+  - Write
   - Skill
   - Bash
 ---

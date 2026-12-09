@@ -37,6 +37,42 @@ Pick the tier that matches the request; it governs how much `@input` exposure, i
 
 State the chosen tier in the plan summary (one word: `effect/utility`, `interactive`, or `mechanics-driven`). When genuinely between two tiers, pick the lower one and add a knob only when a concrete tuning need appears — it is cheaper to add a knob than to strip a scene of scaffolding it never needed. The exposure, inspector-presentation, and file-split rules throughout this skill are written for the mechanics-driven tier; the lower tiers apply the same *principles* at lower volume.
 
+## Specs packages before custom code
+
+Use [specs-package-catalog](../specs-package-catalog/SKILL.md) to search for
+existing capabilities before planning custom modules: one `find_packages.py`
+call with a `--query` per capability (include native anchors, commerce, and
+face/body effects when relevant). In full `plan` mode, list the selected package
+**names** in `script_plan.packages`: UIKit when the plan includes UI;
+InteractionKit when a planned file, a UI module included, uses InteractionKit's
+API itself (its own `Interactable` handlers or interaction events; UIKit's own
+controls do not count); any other package whose API a planned file imports. A
+dependency UIKit brings (InteractionKit, Motion, Icons) is listed only when a
+planned script uses its API directly, never because UIKit depends on it: every
+listed package's docs are collected and handed to the steps that use it. Add a
+selected package's `examples_package` (the catalog's `Examples` column) only
+when the request asks for a composition or wired flow that companion lists in
+the catalog: a swipeable card deck or gallery, a carousel, a tabbed or grid
+menu, a modal, a chat list or a manipulation showcase adds
+`InteractionKitExamples`; a global leaderboard, realtime cursor, storage,
+edge-function or media-capture flow adds `SnapCloudExamples`. Tap, hover, drag
+and manipulation of an object are covered by InteractionKit's own docs and add
+nothing ([handoff contract](../specs-package-catalog/references/handoff.md)).
+The orchestrator installs the companion with the other selected packages, and
+the implementing step reads its scripts as a reference. Planning is the only
+point where an examples package can be added: workers cannot install, and the
+orchestrator never adds one.
+Do not read the catalog tools or schemas, write draft plans to validate, or run
+the validator — the orchestrator validates. Read each selected primary workflow
+for planning constraints only; do not install packages or claim an installed
+version during planning. The implementing step resolves the
+installed docs. Name the package-owning module and required scene wiring in
+the plan; custom code covers only the remaining application behavior.
+
+A capability with no catalog package (SnapML, for example) is planned from the docs
+at <https://docs.lensstudio.com> alone. Never plan around a sample project or a
+repository that is not in the catalog, and never write a repository URL from memory.
+
 ## Asset Manifest (drives the asset-generation steps)
 
 Object with `theme` and `assets[]` — the same shape that `/build-mesh`, `/build-sfx`, `/build-music`, `/specs-build-ui`, and `/icon-selector` consume. The `theme` block gets prepended to every mesh description by the `mesh` step for stylistic coherence (the `/build-mesh` skill consumes the prepended string verbatim).
@@ -71,8 +107,8 @@ Object with `theme` and `assets[]` — the same shape that `/build-mesh`, `/buil
 **Authoring rules:**
 
 - **Pull theme `style`/`palette`/`mood` from the user's original request** — don't flatten to generic boilerplate. Do NOT inject "voxel" / "blocky" / "pixel" into `theme.style` unless `original_request` explicitly contains those words. The example theme above is illustrative — copying its wording into a request that didn't ask for it biases every mesh toward a look the user didn't request.
-- **Default to neutral, realistic styling — and treat personification as opt-in.** When `original_request` names no visual style, set `theme.style`/`theme.mood` to plain, naturalistic values (e.g. `style: "realistic, clean"`, `mood: "neutral"`) — do NOT infer `cartoon` / `cute` / `whimsical` / `cheerful` / `friendly` styling from the gameplay *genre* (a farm, a shop, a puzzle is not a license to make every asset a smiling cartoon). In particular, **never put faces, eyes, smiles, or mascot/anthropomorphic language into a `mesh.description` unless `original_request` asks for it.** `/build-mesh`'s Default 3 suppresses unsolicited faces on inanimate subjects (crops, food, props, furniture, vehicles), so even a `cheerful`/`cartoon` theme will (correctly) still yield faceless objects — describe a face only for subjects that naturally have one (characters, animals, robots) or when the user explicitly requested personification.
-- **`theme.style` and `theme.palette` must be pure style/colour, NOT scene/locale nouns.** The `mesh` step prepends `"<theme.style>; palette: <theme.palette>; mood: <theme.mood>. <description>"` to every mesh description verbatim — if `theme.style` is `"lush garden scene"` or palette is `"greens & grass tones"`, the locale noun (`garden`, `grass`) lands *before* `/build-mesh`'s isolation defaults in the FAST3D positive prompt and the model wraps the subject in an enclosing shell / backdrop card. Allowed: style adjectives (`stylized, cartoon, low-poly, painterly, cel-shaded, PBR, voxel`), color words and named colors (`warm earth tones, deep blues, pastel`). Forbidden: locale nouns (`garden, forest, jungle, desert, dungeon, cave, room, kitchen, lab, underwater, reef, scene, environment, landscape`) and bare foliage nouns in palette (`grass, leaves, foliage` — substitute the color, e.g. `grass green` → `leafy green` or just `green`).
+- **Default to neutral, realistic styling — and treat personification as opt-in.** When `original_request` names no visual style, set `theme.style`/`theme.mood` to plain, naturalistic values (e.g. `style: "realistic, clean"`, `mood: "neutral"`) — do NOT infer `cartoon` / `cute` / `whimsical` / `cheerful` / `friendly` styling from the gameplay *genre* (a farm, a shop, a puzzle is not a license to make every asset a smiling cartoon). In particular, **never put faces, eyes, smiles, or mascot/anthropomorphic language into a `mesh.description` unless `original_request` asks for it.** Describe a face only for subjects that naturally have one (characters, animals, robots) or when the user explicitly requested personification.
+- **`theme.style` and `theme.palette` must be pure style/colour, NOT scene/locale nouns.** The `mesh` step prepends `"<theme.style>; palette: <theme.palette>; mood: <theme.mood>. <description>"` to every mesh description verbatim — if `theme.style` is `"lush garden scene"` or palette is `"greens & grass tones"`, the locale noun (`garden`, `grass`) lands at the front of the prompt and the model composes that scene around the subject (enclosing shell / backdrop card). Allowed: style adjectives (`stylized, cartoon, low-poly, painterly, cel-shaded, PBR, voxel`), color words and named colors (`warm earth tones, deep blues, pastel`). Forbidden: locale nouns (`garden, forest, jungle, desert, dungeon, cave, room, kitchen, lab, underwater, reef, scene, environment, landscape`) and bare foliage nouns in palette (`grass, leaves, foliage` — substitute the color, e.g. `grass green` → `leafy green` or just `green`).
 - **Mesh descriptions must be detailed (15-40 words).** See `/build-mesh`'s SKILL.md for the content guide (silhouette, proportions, palette references, distinctive features, mood). Thin descriptions produce thin meshes.
 - **Describe the object itself — never the surface or context it attaches to.** The generator renders whatever the description mentions *as geometry*, so naming the mounting context makes it build that context into the asset: "flat base so it sits flush in a cell" → an unwanted base plate under the mark; "bracket to mount on the wall" → an unwanted bracket; "on a small stand/pedestal" → an unwanted stand; "patch of grass it stands on" → unwanted ground. The scene provides the context (the board, the wall, the floor); each asset is a **self-contained object** and its description must stop at the object's own boundary. This is the positive-framing way to keep unwanted attached geometry out — do **not** instead try to negate it ("no base", "without a stand"); `/build-mesh` documents why negations leak and make the artifact worse. Convey how it will sit via the `rest` field (above), not by describing the thing it sits on.
 - **Every `mesh` entry MUST include `animate`:** `"auto"` (default — adds idle anims aggressively), `"yes"`, or `"no"` (only for static platforms/walls/terrain).
@@ -87,7 +123,7 @@ Object with `theme` and `assets[]` — the same shape that `/build-mesh`, `/buil
 - **Every button / HUD panel SHOULD have a matching `icon` entry** (preferred, not required). Alignment check: walk `ui.elements[]` for `button`/`hud-panel`/`dialog` actions and verify each has a semantically matching icon (play → `play_arrow`, score → `trophy`, timer → `timer`, close → `close`). Soft failures — add icons to enrich, but don't block. `/specs-build-ui` renders text-only buttons for elements without an icon.
 - **Include 2-3 SFX entries by default** (clicks, state changes, ambient) unless the user says "no audio". Music defaulting (game-like/ambient builds only, struck via the plan summary) is Hard Rule 1.
 - **Signed out.** When the input's `is_authorized` is `false` or `unknown`, plan no generated images, plan AI/voice features without Remote Service Gateway tokens, and add a `deviations[]` entry saying AI-generated models, images, and RSG tokens are unavailable until sign-in. `/build-mesh` picks the offline mesh backend. An absent `is_authorized` (standalone call) is not signed out.
-- **Mesh backend.** Backend choice per asset: see `/build-mesh`'s backend menu — the single home for backend selection. Pass `backend=` only when the user named one; always go *through* `/build-mesh` (never call `GenerateFast3DAssets` directly). Do NOT invoke `SearchLensStudioAssetLibrary` to swap in pre-built assets unless the user explicitly asks.
+- **Mesh backend.** Backend choice per asset: see `/build-mesh`'s backend menu — the single home for backend selection. Pass `backend=` only when the user named one; always go *through* `/build-mesh` . Do NOT invoke `SearchLensStudioAssetLibrary` to swap in pre-built assets unless the user explicitly asks.
 
 ### Background music description derivation
 
@@ -143,7 +179,7 @@ Annotate each meaningful pair's relationship — `on` (supported; footprint must
 - **`<ExperienceName>AudioController.ts`** — SFX/music playback helpers (`playClick()`, `playWin()`, ambient start/stop). Centralizes audio refs/volumes so cues are findable in one place.
 - **`<ExperienceName>Interactions.ts` / `<ExperienceName><Concern>Controller.ts`** — handlers that fire on button trigger, grab, swipe, zone enter, spawn, collect, etc. Each controller owns one concern and communicates via callbacks/events, not global state. Flat and prefixed (e.g. `<ExperienceName>SpawnController.ts`), not a `Gameplay/` subfolder.
 - **`<ExperienceName>SceneBuild.ts`** only for runtime-only or placeholder construction: cheap primitive placeholders, pooled/transient objects, high-cardinality generated children. It must not recreate semantic authored roots that Phase A already created.
-- **Interaction recipes** (e.g. `<ExperienceName>SwipeInteraction.ts`) — when the experience needs swipe/throw/grab-pull. See `/specs-interaction-recipes`. Sibling files; never a replacement for the main script or any pipeline phase.
+- **Interaction scripts** (e.g. `<ExperienceName>SwipeInteraction.ts`) — when the experience needs swipe/throw/grab-pull. `/specs-interaction-recipes` selects the approach; the code comes from the installed InteractionKit docs and, for a working pattern, from `InteractionKitExamples` (InteractionKit ships no example scripts). Sibling files; never a replacement for the main script or any pipeline phase.
 
 **One-way data flow, single source of truth per slice.** Every piece of domain state has exactly one owner — not necessarily one file. Global/shared state (score, phase, timer, win/lose) lives in one owner module (`<ExperienceName>State.ts` / `<ExperienceName>GameState.ts`); concern-local state (a player's HP, a spawner's cooldown, inventory) lives in the controller that owns that concern; no state is mirrored or co-owned across modules, and controllers don't read each other's state directly. UI modules are **passive views**: they render what they're told through their public setter API, report user intent through `Event<T>` emitters, and hold only ephemeral view state (which tab is open, is-a-panel-expanded) — never domain state or game decisions. `Main`/controllers own state, mutate it, and push it to the view. This is Channel A (Hard Rule 3) stated as architecture: view ← state via setters, view → intent via events, never view ↔ logic. MVVM/MVP in spirit — one-way flow, not literal data-binding. Trivial experiences can keep it all in one file; don't force the split.
 
@@ -168,14 +204,14 @@ Do not treat mechanics as "just data" that belongs in code — a tuning number i
 
 **Never write a comment claiming a value is exposed when it isn't.** A comment like "<ExperienceName>Main.ts also exposes these as `@input` so a designer can retune" is a lie if nothing actually wires them — either make the claim true (add the `@input`s) or delete the comment. The `audit-static` step greps for claimed-but-unwired exposure (a comment asserting Inspector/`@input` exposure of a value that has no matching `@input` declaration) and treats it as a violation.
 
-**Inspector presentation — make authored `@input`s legible.** A wired scene is only human-editable if the Inspector reads well, so generated scripts follow the Inspector-layout convention in `lens-api/references/conventions.md`. **Scale the ceremony to the tier** (see "Experience tier"): the full grouped scaffold below is the mechanics-driven default; an effect/utility component with a handful of knobs needs only the header + a single `Settings` group (skip the References/Debug groups it has nothing to fill). Match the structure to the field count — don't emit empty groups.
+**Inspector presentation — make authored `@input`s legible.** A wired scene is only human-editable if the Inspector reads well, so generated scripts follow the Inspector-layout convention in `../lens-api/references/conventions.md`. **Scale the ceremony to the tier** (see "Experience tier"): the full grouped scaffold below is the mechanics-driven default; an effect/utility component with a handful of knobs needs only the header + a single `Settings` group (skip the References/Debug groups it has nothing to fill). Match the structure to the field count — don't emit empty groups.
 - A `@ui.label('<span style="color: #60A5FA;">ComponentName – purpose</span>')` header + `@ui.separator` at the top of each `@component`.
 - `@input`s grouped by concern with `@ui.group_start("References")` / `@ui.group_start("Settings")` and `@ui.separator`s between sections — object/component/asset refs in **References**, human-tunable scalars/labels/colors/flags in **Settings**. Emit a group only when it has fields.
 - `@hint("…")` on **every** `@input` — never ship a hint-less field (it's a DO-NOT in conventions.md).
 - The **right widget per type** (`conventions.md` → Input widgets), never a bare `@input` that falls back to a raw editor: `@widget(new ColorWidget())` on every `vec3`/`vec4` color (a bare color input renders as four number boxes, not a picker — the common bug); `@widget(new SliderWidget(min, max, step))` on bounded numerics (volume, speed, gap, padding, counts); `@widget(new ComboBoxWidget([...]))` on discrete/enum-like picks (mark style, theme preset). Colors use the `@input('vec3'|'vec4', '<default>')` type+default form.
 - A stable, sensible default on every tunable so the scene works before anyone touches the Inspector.
 
-Read `lens-api/references/conventions.md` before writing the `@input` block; it carries the canonical grouped scaffold to copy.
+Read `../lens-api/references/conventions.md` before writing the `@input` block; it carries the canonical grouped scaffold to copy.
 
 **The UI interface contract (`ui_api`) — required whenever the plan has a `ui` asset.** The `ui` and `scripts` steps run *concurrently*, both building against this block, so it is the one part of the script plan that must be signature-precise: for each UI module, its `path` (`Assets/Scripts/<ExperienceName><PanelName>UI.ts`), `class_name`, `public_methods` (full TS signatures — `setCoins(value: number): void`), and `events` (`onBuy: PublicApi<{cropId: string}>`). Design it from the mechanics, one-way flow (setters in, `Event<T>` intent out — see above): every piece of state the game must display gets a setter; every user intent the UI can express gets an event. Keep it *minimal but sufficient* — `ui` may add methods it discovers it needs, but a method `scripts` needs that you didn't declare forces a mid-build reconciliation. Method-level precision here is what buys the pipeline its largest overlap; a vague `ui_api` forces a costly re-serialization of the build.
 
@@ -221,7 +257,7 @@ End the run with exactly one fenced `STEP_RESULT` JSON block, and also write it 
 - `theme` — the theme string/summary
 - `assets` — array; each entry has `type` (`icon`|`mesh`|`sfx`|`music`|`ui`) and `name`
 - `spatial_layout` — array; each entry has `name`, `position_cm` `{x,y,z}`, `size_cm` `{x,y,z}`
-- `script_plan` — object with `files` (array of strings)
+- `script_plan` — object with `files` (array of strings) and `packages` (selected catalog package names, e.g. `["UIKit"]`, or `[]`; the orchestrator validates them)
 - `music_included` — boolean
 
 Plus, whenever `assets` contains a `ui` entry: `ui_api` — array of per-module interface contracts (`path`, `class_name`, `public_methods[]`, `events[]`); the concurrent `ui` and `scripts` steps both build against it.

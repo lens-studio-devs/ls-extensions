@@ -30,7 +30,7 @@ This is the first real MCP call, so it doubles as the liveness + project gate �
 
 **Fire `references/specs-setup.ts`** as the `code` argument of `ExecuteEditorCode` — pass its exact contents, changing nothing except the `EXPECT_PROJECT` value above (see the header for the load-bearing invariants, e.g. hidden modules must be imported via a computed specifier or the snippet fails to compile). It is **idempotent** and does all the fixed, identical-every-Specs-project setup in one call:
 
-- sets `targetPlatform` → Spectacles (idempotent),
+- sets `targetPlatform` → `Spectacles` (idempotent),
 - ensures the root Camera is `Perspective` and has `DeviceTracking(World)` (adds the component if missing),
 - sets the preview simulation to the **SPECS 27 stereo** device + **Interactive** input when the panel isn't on a Specs device (a Specs panel keeps the creator's input),
 - instantiates the `InteractionKit` prefab at scene root **if** the IK package is already installed.
@@ -82,7 +82,7 @@ BLENDER="$(command -v blender \
   || (test -x /usr/bin/blender && echo /usr/bin/blender))"
 [ -n "$BLENDER" ] && "$BLENDER" --version 2>&1 | head -1 || echo "BLENDER_MISSING"
 ```
-Soft warning only when BOTH Blender is missing AND no AI backend (SPECS Text-to-3D / FAST3D) is reachable. If Blender is missing but an AI backend is reachable, warn: `Blender CLI not found. The voxel backend (rigged GLBs, blocky aesthetic) is unavailable; animated content can still be code-authored via /mesh-builder-scripting. Install from https://www.blender.org/download/ to enable rigged-GLB exports.` If Blender is missing AND no AI backend is reachable, warn: `Blender CLI not found and no AI mesh backend (SPECS / FAST3D) reachable. GLB generation is unavailable — only code-authored MeshBuilder meshes (/mesh-builder-scripting) are possible. Install Blender, or sign in to Lens Studio / check the MCP connection to enable the AI backends.`
+Soft warning only when BOTH Blender is missing AND SPECS Text-to-3D is not reachable. If Blender is missing but SPECS is reachable, warn: `Blender CLI not found. The voxel backend (rigged GLBs, blocky aesthetic) is unavailable; animated content can still be code-authored via /mesh-builder-scripting. Install from https://www.blender.org/download/ to enable rigged-GLB exports.` If Blender is missing AND SPECS is not reachable, warn: `Blender CLI not found and SPECS Text-to-3D not reachable. GLB generation is unavailable — only code-authored MeshBuilder meshes (/mesh-builder-scripting) are possible. Install Blender, or sign in to Lens Studio / check the MCP connection to enable SPECS.`
 
 ### Node.js
 ```bash
@@ -90,11 +90,10 @@ node --version 2>/dev/null || echo "NODE_MISSING"
 ```
 If missing, warn: `Node.js not found. Sound-effect and music generation via /build-sfx and /build-music will not work, and /build-mesh's GLB download/normalize tooling is unavailable. Install from https://nodejs.org/ or an approved package manager.`
 
-### AI mesh backends (report reachability)
-- **FAST3D MCP** — probe whether the `GenerateFast3DAssets` MCP tool resolves by its bare name in this runtime: `OK` if it resolves, `Unreachable` otherwise. No install link — server-side capability.
+### SPECS mesh backend (report reachability)
 - **SPECS Text-to-3D** — `OK` when the `ExecuteEditorCode` MCP tool resolves AND the user is signed in (gated upstream by `/lens-studio-router`; `isAuthorized` from Step 1 is the signal), `Unreachable` otherwise.
 
-Backend choice is owned by `/build-mesh`'s Backend menu — this skill only reports which backends are reachable. All warnings are non-blocking; the build only fully fails when ALL of {SPECS, FAST3D, Blender, Node} are unreachable AND the experience needs a GLB mesh.
+Backend choice is owned by `/build-mesh`'s Backend menu — this skill only reports which backends are reachable. All warnings are non-blocking; the build only fully fails when ALL of {SPECS, Blender, Node} are unreachable AND the experience needs a GLB mesh.
 
 ## Step 4: Report
 
@@ -114,12 +113,11 @@ Representative example (your row values depend on what actually happened):
 | Check           | Status | Detail                              |
 |-----------------|--------|-------------------------------------|
 | MCP Connection  | OK     | Connected, scene loaded             |
-| Project Target  | OK     | Spectacles                          |
+| Project Target  | OK     | SPECS                               |
 | Camera Setup    | ADDED  | Perspective + DeviceTracking World  |
 | Preview Device  | FIXED  | SPECS 27 stereo / Interactive       |
 | IK Package     | ADDED  | Installed from Asset Library        |
 | IK Prefab      | ADDED  | Inserted at scene root              |
-| FAST3D MCP      | OK     | GenerateFast3DAssets reachable      |
 | SPECS Text-to-3D| OK     | ExecuteEditorCode + signed in       |
 | Blender CLI     | OK     | v4.x at /Applications/Blender.app   |
 | Node.js         | OK     | v20.x                               |

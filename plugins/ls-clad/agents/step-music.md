@@ -1,11 +1,12 @@
 ---
 name: step-music
-description: Spawn to run the music step of a Specs build: render each musical phrase/bed to Assets/GeneratedSFX and verify peak level. No MCP.
+description: "Spawn to run the music step of a Specs build: render each musical phrase/bed to Assets/GeneratedSFX and verify peak level. No MCP."
 model: inherit
 tools:
   - Skill
   - Read
   - Write
+  - Edit
   - Bash
 ---
 <!--

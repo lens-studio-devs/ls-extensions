@@ -16,7 +16,7 @@ Consumer-side workflows: installing packages from the Asset Library, unpacking t
 | Pull available Asset Library updates for installed packages | [Pull updates](#pull-updates) |
 | Understand what runs when a package is dropped into the scene | [Setup scripts from a consumer's perspective](#setup-scripts-from-a-consumers-perspective) |
 | Read the setup script of an existing package | [Reading an existing setup script](#reading-an-existing-setup-script) |
-| Read source files (`.ts`/`.js`/textures/prefabs) inside a packed package without unpacking | [Reading files inside a packed package](#reading-files-inside-a-packed-package) |
+| Read files (`.ts`/`.js`/prefabs/docs) inside a packed package without unpacking | [Reading files inside a packed package](#reading-files-inside-a-packed-package) |
 
 ---
 
@@ -137,40 +137,18 @@ Pattern (a) is the right default; fall back to (b) for policy-4 packages or when
 
 ## Reading files inside a packed package
 
-Start with `ListInstalledPackagesTool` using `includeDetails: true`. Record the
-matched package version, then read its complete README and the focused documents
-it links under `Docs/`. These version-aligned docs are authoritative for
-imports, public APIs, lifecycle, setup, examples, and workarounds. A skill may
-help select or install the package but must not override those details.
+Read an installed package's files through the `read-package-docs.ts` action described in
+`ensure-package-installed`'s ["Package documentation handoff"](../../ensure-package-installed/SKILL.md#package-documentation-handoff). The action
+asks Lens Studio for the package's items (`getNativePackageItems`) in the copy the project loads,
+so it needs no unpacking and no filesystem reads under `Cache/`.
 
-At the Editor API level, the same README is available through
-`descriptor.readMe`, while public typings may be attached through
-`script.declarationFile`. Fall back to reading raw source from the cache only
-when the installed README and `.d.ts` omit something needed for the current
-task. Report the package documentation gap so the durable fix lands with the
-package version rather than in a skill.
+- **Docs first:** the README (`descriptor.readMe`) and the `Docs/` it links are authoritative for
+  imports, public APIs, lifecycle, setup, examples, and workarounds. A skill may help select or
+  install the package but must not override those details.
+- **Then the package's code:** when the docs omit something the current task needs, report the
+  documentation gap, then use the action's tiers: any shipped `.d.ts` (`script.declarationFile`;
+  most packages leave it empty), the `outline` tier, and the `source` tier for examples, scripts
+  and prefabs.
 
-Both fields are `Asset` references with no in-memory text accessor — resolve them through `cacheFile` and read with filesystem tools:
-
-```javascript
-const desc = (meta as any).nativePackageDescriptor as Editor.Assets.NativePackageDescriptor;
-const script = meta.primaryAsset as Editor.Assets.ScriptAsset;  // for .lsc
-const readMe = desc.readMe, dts = script.declarationFile;       // either may be null
-const cacheDir = String(model.project.cacheDirectory);
-if (readMe && !Editor.isNull(readMe)) {
-  const path = `${cacheDir}/${String(readMe.cacheFile)}`;       // read with fs
-}
-```
-
-Most Asset-Library packages ship a populated `readMe` (MarkdownAsset) but leave `declarationFile` empty — always null-check.
-
-Each packed `.lsc` / `.lspkg` extracts its contents to `<projectDir>/Cache/<package-meta-uuid>/<source-hash>/Data/<inner-path>`. The `<package-meta-uuid>` is the UUID in the header of the package's `.meta` file (`!<AssetImportMetadata/...>`). Read those files directly with filesystem tools — `am.unpack` is not required.
-
-```
-# Example: InteractionKit.lspkg.meta header is !<AssetImportMetadata/bb4fe907-…>
-<projectDir>/Cache/bb4fe907-26eb-4874-99fe-f1551378d7fc/<source-hash>/Data/
-```
-
-To discover the inner tree programmatically, walk `rootMeta.getNativePackageItems(Editor.Model.AssetImportMetadata.PackageIterate.Deep)` — each item's `sourcePath` resolves to a file under `Cache/` (strip the leading `../`).
-
-`Cache/` is gitignored and owned by Lens Studio; treat it as read-only and edit via `am.unpack` instead.
+`Cache/` is gitignored and owned by Lens Studio; never edit it, and edit a package's contents via
+`am.unpack` instead.

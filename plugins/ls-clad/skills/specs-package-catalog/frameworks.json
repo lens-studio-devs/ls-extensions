@@ -1,0 +1,34 @@
+{
+  "description": "Catalog entries for packages whose README has no Applicability section yet. Remove an entry once that package's README provides one; build_catalog.py prefers the README.",
+  "packages": [
+    {
+      "name": "SyncKit",
+      "use_when": "Use SyncKit for Connected Lenses: two or more Specs sharing one session with synced state, ownership and networked events. Use ARKitSpectator when phones only watch.",
+      "companions": [
+        "InteractionKit",
+        "UIKit"
+      ],
+      "related_skills": []
+    },
+    {
+      "name": "Leaf",
+      "use_when": "Use Leaf to write and run automated test scenarios for a Lens (scripted interactors, simulated hands) in Preview.",
+      "companions": [
+        "InteractionKit"
+      ],
+      "related_skills": []
+    },
+    {
+      "name": "Motion",
+      "use_when": "Use Motion for tweened animation (move, fade, scale, timelines, staggers). UIKit installs it as a dependency; install it on its own only when the Lens animates without UIKit.",
+      "companions": [],
+      "related_skills": []
+    },
+    {
+      "name": "Icons",
+      "use_when": "Use Icons for UI glyphs on Specs panels and buttons; choose an icon through the icon-selector skill and wire it by input, never by a guessed name or path.",
+      "companions": [],
+      "related_skills": []
+    }
+  ]
+}

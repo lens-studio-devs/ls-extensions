@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CLAD primary package workflows and examples companions",
+  "type": "object",
+  "required": [
+    "workflows"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "workflows": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      }
+    },
+    "examples": {
+      "description": "Package -> companion package that carries its working examples (when the package ships none of its own).",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]+$"
+      }
+    }
+  }
+}

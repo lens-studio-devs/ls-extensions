@@ -74,6 +74,7 @@ The preview's background (coffee table, face, hands, room) is **not in your scen
 |---|---|
 | TS / scripting bug (compile, runtime, `@input`, fetch null, event timing/leak) | `lens-api` → `references/debugging.md` |
 | Specs subsystem (IK / RSG / SyncKit / SnapML), VIO/SLAM tracking | `ls-clad:specs-debug` — *in addition to* this orchestrator |
+| A symptom inside an installed package (its component, prefab, or example misbehaves) | `/ensure-package-installed <Package>`, then that package's installed **troubleshooting** topic, before any workaround |
 | Read or filter the Lens log | `ls-clad:lens-log-analysis` |
 | Inspect current scene state | `scene-construction` → `references/scene-graphql.md`, then query with `scene-graphql` |
 

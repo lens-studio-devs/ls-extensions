@@ -26,7 +26,23 @@ model.openProject(new Editor.Path('/absolute/path/to/MyProject.esproj'));
 
 `openProject` takes an `Editor.Path` (not a raw string — string args coerce silently). Related `IModel` entry points: `setDefaultProject()`, `setEmptyProject()`, and signals `onProjectAboutToBeChanged` / `onProjectChanged` / `onProjectLocationChanged` / `onProjectSaving` / `onMetaInfoChanged`.
 
-See JSDoc on `project.save` (synchronous, returns `void`) and `project.saveTo` (save-as, retargets the tracked location). For a plain "save the project" request, call the `SaveProject` MCP tool directly rather than spawning EEC.
+### Save / Save As
+
+Run `../scripts/save-project-safe.ts` via EEC by `path` (`<skill-dir>` below is the `editor-api` skill's directory, the parent of this `references/` folder, as an absolute path). Bare `project.save()` / `saveTo()` throw `Cannot save project while an asset operation is in progress` during imports; the script waits them out.
+
+```jsonc
+// Save
+{ "path": "<skill-dir>/scripts/save-project-safe.ts" }
+// Save As: user-chosen path only; creates folders, retargets the project
+{ "path": "<skill-dir>/scripts/save-project-safe.ts", "args": { "saveTo": "<dir>/<Name>.esproj" } }
+```
+
+| Result | Action |
+| ------ | ------ |
+| `saved: true` | Done; `projectFile` is the saved path. |
+| `busy: true` | Re-run. |
+| `untitled: true` (new/template project, no file) | Ask the user to save it (File → Save As) or name a folder; with a folder, re-run with `saveTo`. |
+| `error: true` | Show the user `reason`. |
 
 ## Export (zip / package / script)
 

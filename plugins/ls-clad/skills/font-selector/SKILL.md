@@ -54,10 +54,10 @@ FontSelector({ family: "Inter" })
 | `family` | Exact family name as returned by search (or as named in Google Fonts). Case-sensitive — `"Open Sans"`, not `"open sans"`. |
 | `sceneObjectId` | Optional UUID. The font is applied to **every** `Text` / `Text3D` component found inside that SceneObject's subtree. If omitted, applies to the currently selected text components. |
 
-> **Target `Component.Text`, not `Component.Text3D`, for flat labels / HUD / UI.** They are different components: applying a font to `Text3D` when you meant flat label text leaves you debugging a pink slab (Text3D is an extruded mesh that renders magenta when its material is unbound). Full `Text` vs `Text3D` guidance lives in `lens-api/references/2d-ui.md` (do not restate it here).
+> **Target `Component.Text`, not `Component.Text3D`, for flat labels / HUD / UI.** They are different components: applying a font to `Text3D` when you meant flat label text leaves you debugging a pink slab (Text3D is an extruded mesh that renders magenta when its material is unbound). Full `Text` vs `Text3D` guidance lives in `../lens-api/references/2d-ui.md` (do not restate it here).
 | `category` | Optional, used to disambiguate when multiple families share a name. Rarely needed. |
 
-> **Target `Component.Text`, not `Component.Text3D`, for flat labels / HUD / UI.** They are different components: applying a font to `Text3D` when you meant flat label text leaves you debugging a pink slab (Text3D is an extruded mesh that renders magenta when its material is unbound). Full `Text` vs `Text3D` guidance lives in `lens-api/references/2d-ui.md` (do not restate it here).
+> **Target `Component.Text`, not `Component.Text3D`, for flat labels / HUD / UI.** They are different components: applying a font to `Text3D` when you meant flat label text leaves you debugging a pink slab (Text3D is an extruded mesh that renders magenta when its material is unbound). Full `Text` vs `Text3D` guidance lives in `../lens-api/references/2d-ui.md` (do not restate it here).
 
 **Three apply modes:**
 

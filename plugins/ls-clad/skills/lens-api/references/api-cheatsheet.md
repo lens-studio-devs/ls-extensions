@@ -191,7 +191,7 @@ transform.setLocalPosition(
 
 ## Tween/Animation
 
-> **Specs:** animate with Lens Studio's native animation system: an `AnimationCurve` easing curve on an `AnimationAsset`, played by an `AnimationPlayer`. No package or npm library is needed. Example and gotchas: `animation-playback.md` → "Script-built tweens"; worked examples in the `AnimationExamples` package.
+> **Specs:** animate with Lens Studio's native animation system: an `AnimationCurve` easing curve on an `AnimationAsset`, played by an `AnimationPlayer`. No package or npm library is needed. Example and gotchas: `animation-playback.md` → "Script-built tweens"; worked examples in the `AnimationExamples` package (`/ensure-package-installed AnimationExamples`); timelines/staggers on 4.0 projects come from the `Motion` package (`/specs-package-catalog`).
 >
 > **Note:** TWEEN is not built into Lens Studio. It requires importing the `@tweenjs/tween.js` npm package into your project.
 

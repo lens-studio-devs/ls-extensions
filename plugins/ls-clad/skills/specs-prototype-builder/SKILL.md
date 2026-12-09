@@ -15,10 +15,12 @@ SPDX-License-Identifier: Apache-2.0
 # Specs Prototype Builder
 
 Build the user's primary interaction in one TypeScript component with zero
-`@input` wiring. Adapt [demo.ts](references/prototype/demo.ts); keep only the
-surfaces the idea needs. The example demonstrates a draggable panel, controls,
-a scrolling list, and a grabbable mesh. It is an example, not a library or an
-API contract for every package version.
+`@input` wiring, keeping only the surfaces the idea needs (a draggable panel,
+controls, a scrolling list, a grabbable mesh, …). This skill carries no code: the
+patterns come from the installed packages' docs and shipped examples (UIKit's
+examples topic and example scripts) and from their examples companion
+(`InteractionKitExamples` for InteractionKit and UIKit compositions), read through
+the installer's handoff.
 
 ## 1. Initialize and author
 
@@ -31,7 +33,7 @@ Cross-runtime details belong to `/lens-studio-field-notes`.
 
 Before reading the example, choose the primary interaction, surfaces, and spatial
 layout from the user's request. Briefly share the plan, then proceed without
-waiting for approval; use `demo.ts` for implementation patterns.
+waiting for approval; take implementation patterns from the installed packages' examples.
 
 While delegated init runs, plan and draft the main script as above. Await
 **that invocation's result** before any editor writes, package-dependent
@@ -41,11 +43,17 @@ both `sik_installed` and `uikit_installed`, and empty `errors[]` / `blockers[]`.
 Do not use an existing `.clad/steps/init.json` as a completion signal. On failure
 or an uncollectable task, report the blocker; do not launch a duplicate init.
 
-Adapt package APIs from the skill that owns each package (UIKit: `/specs-build-ui`;
-Sync Kit: `/specs-sync-kit`; renamed 4.0 packages: `/specs-package-renames`) and
-confirm each symbol in the installed declarations under
-`Cache/TypeScript/Src/Packages/`. The example's package-specific comments must
-match the installed version.
+Package APIs come from the installed packages, never from memory.
+Find each package the prototype needs in `/specs-package-catalog`, then call
+`/ensure-package-installed <Package>` (UIKit, InteractionKit, and anything else the
+interaction requires) and follow its **Package documentation handoff**; re-read the
+relevant topic before writing that code and after compaction.
+When the docs do not show a pattern, read the package's own examples (`source: true`)
+or, when the package ships none (InteractionKit, UIKit, SupabaseClient), the examples
+companion the catalog names (`InteractionKitExamples`, `SnapCloudExamples`) before
+writing it. Report any documentation gap rather than guessing.
+For UIKit rendering rules start from `/specs-build-ui`; for multiplayer `/specs-sync-kit`;
+for 4.0 package renames `/specs-package-renames`.
 
 Name the primary interaction before writing `Assets/Scripts/<Name>.ts`:
 notes need text entry, for example, not just a prefilled list. Read only the
@@ -87,8 +95,8 @@ If import has not settled, wait briefly and check again; use `/editor-api` or
    failures. Registered interactables do not prove callback delivery.
    Then refresh the user's visible Preview panel so the handoff matches what
    they see (`preview-inspection` → Preview routing → "Show the user the result").
-3. Save with `project.save()` through `ExecuteEditorCode`. Retry after pending
-   asset operations settle if saving is temporarily blocked.
+3. Save via `<skill-dir>/../editor-api/scripts/save-project-safe.ts` by `path` (`editor-api/references/project-operations.md`
+   → *Save / Save As*); re-run on `busy`.
 
 Then end the turn with the handoff below. **Do not automatically take screenshots,
 inspect layout, test interactions, or launch a verification agent.** Those are
@@ -115,10 +123,10 @@ a short reason. Prefer fixing a known issue over adding unrelated functionality.
   interaction in Preview.
 - **B — Change something.** Invite the user's feedback.
 - **C — [A concrete Specs feature for this experience].** Choose from available
-  CLAD skill descriptions, not just features demonstrated in `demo.ts`. Name what
+  CLAD skill descriptions, not just what this prototype already shows. Name what
   the user would do and why it improves this prototype; replace the placeholder.
   For example, a tabletop game could use `/specs-world-query` to place its board
-  on a real table, or `/specs-sync-kit` for two players sharing it. Check the
+  on a real table, or a full build (`ls-clad:specs-build-experience`) to make it a two-player Connected Lens. Check the
   selected skill's scope before promising support; do not load the whole catalog.
 - **D — Make it editable in the Inspector.** Keep promotion last. Use
   `/specs-prototype-promote` (or its agent) to preserve behavior while exposing

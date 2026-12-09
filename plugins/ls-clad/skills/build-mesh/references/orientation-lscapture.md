@@ -17,21 +17,22 @@ numeric checks (`analyze_glb.js --aabb/--shape/--orient-meta`) and the facing ba
 
 ## Parent (`step-mesh`): probe setup / teardown
 
-Run the type-checked helper `tools/orient-probes.ts` via `make-eec-script.py` →
+Run the type-checked helper `tools/orient-probes.ts` via the `specs-publish` skill's `make-eec-script.py` →
 `ExecuteEditorCode` (never hand-write its CONFIG consts):
 
 ```bash
 # setup — MESHES = [{ "name": "<Name>", "aabbMaxCm": <max dim from analyze_glb --aabb> }, ...]
-python3 <skill-dir>/tools/make-eec-script.py <skill-dir>/tools/orient-probes.ts --set MODE=setup --json MESHES=$FILE
+python3 <skill-dir>/../specs-publish/scripts/editor/make-eec-script.py <skill-dir>/tools/orient-probes.ts --set MODE=setup --json MESHES=$FILE
 # teardown — after the fan-out
-python3 <skill-dir>/tools/make-eec-script.py <skill-dir>/tools/orient-probes.ts --set MODE=teardown
+python3 <skill-dir>/../specs-publish/scripts/editor/make-eec-script.py <skill-dir>/tools/orient-probes.ts --set MODE=teardown
 ```
 
 Setup returns `{ probes: [{ name, probeName, center, distance }] }` (or per-mesh
 `{ name, error }`) — validate against `tools/orient-probes.schema.json`, then hand
 each verifier its `probeName` / `center` / `distance`. The helper parks each probe
 at an isolated location under one holder with identity `worldTransform.rotation`;
-teardown destroys the holder.
+teardown destroys the holder. Both save; `{ error: "save failed, re-run …" }` →
+re-run the same mode (both are idempotent).
 
 ## Verifier (`step-mesh-verify`): confirm probe → capture → judge (read-only)
 

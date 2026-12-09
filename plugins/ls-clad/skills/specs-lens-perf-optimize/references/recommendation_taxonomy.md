@@ -61,6 +61,7 @@ Targets scripts with `UpdateEvent` handlers doing work every frame that doesn't 
 - Only switch the subscription from `UpdateEvent` to a `DelayedCallbackEvent` (4–10 Hz, self-rescheduling) when the update body does NOT use `eventArgs.getDeltaTime()`. `DelayedCallbackEvent` callbacks receive no delta-time arg, so a naive swap crashes at runtime. If you must switch, compute the elapsed delta manually from `getTime()` deltas between callbacks and pass that to the work.
 - If the update body's correctness depends on per-frame delta time and cannot be safely throttled in place (e.g. integrators, physics steps), skip the candidate and return `status: "unsupported"` with a note — do NOT convert it.
 - Never silently delete error logs or behavior — preserve the side effect, just throttle it.
+- Cite the script performance rule each edit follows in `notes`, by ID from `ls-clad:lens-api` → `references/js-performance-rules.md` (e.g. `PF2` throttled update, `PF9` hoisted lookup, `JS8` hot-path log). If you see other rule violations in the same script — per-frame allocations (`PF3`/`PF4`), vector-method chains (`PF11`), getters on the hot path (`SH7`) — list them in `notes` by rule ID but do NOT fix them; they are outside this tactic.
 
 ### `reduce-particle-spawn` (VFX/particle)
 

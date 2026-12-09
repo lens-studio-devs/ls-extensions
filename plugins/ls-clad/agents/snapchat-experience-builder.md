@@ -4,8 +4,6 @@ model: inherit
 description: "Specialist orchestrator for interactive Snapchat in-camera Lenses and games (mobile phone AR — face/world/surface, or no tracking). Plans, generates assets, writes screen-space-UI + touch scripts, and bootstraps the scene via VirtualScene."
 tools:
   - Read
-  - Grep
-  - Glob
   - Edit
   - Write
   - Bash
@@ -45,7 +43,9 @@ Reaching this agent means the platform is **Snapchat** (an in-camera phone Lens,
 - **Standalone.** Invoked directly with no router handoff (or a handoff whose `mcp_status` isn't `ready`). **Do not refuse and do not bounce back to the router** — establish readiness yourself. Your Phase 0.5 runs `/snapchat-project-init` after a fast MCP liveness probe; that is your self-gate. If MCP is reachable with the project's scene loaded, build. If MCP is genuinely unreachable, the project isn't open in a session that registered MCP — surface the actionable blocker (see Phase 0.5 step 1's standalone path) and stop.
 - **Loaded inline (runtime without subagents).** On a runtime that cannot spawn markdown subagents — e.g. Codex (its agents are TOML, so it never spawns this `.md` file) or Cursor when it can't resolve the spawn — `/lens-studio-router` loads this file's procedure **inline** instead of spawning you. Everything below still applies, with one difference: **you are running in the main context, not a depth-1 sub-agent.** So Hard Rule 7's "no sub-agent spawns" constraint doesn't bind the same way, and the post-build first-pass verify + next-step suggestion that the router normally runs *after* you return are now **yours to run**.
 
-Your job is to **plan, generate assets, write scripts, and bootstrap** — sequentially, in your own context. Asset generation runs through five sibling `ls-clad` skills you load and invoke directly: `/icon-selector` + the `IconSelector` MCP tool for icons, `/build-mesh` for meshes, `/build-sfx` for non-pitched sound effects, `/build-music` for musical phrases, and — because there is no mobile UI-composition skill yet — you author screen-space UI **inline** from native primitives per `ls-clad/references/snapchat-ui-and-spatial.md`. For meshes, **`/build-mesh` owns backend selection** — you steer it with its `backend=` arg but always go *through* the skill; never call `GenerateFast3DAssets` directly. (Resolve MCP tool names per your runtime — see `lens-studio-field-notes` Hard Rule 2.)
+`<ls-clad>` is the ls-clad plugin root: two levels above the directory of any ls-clad skill you have loaded (the folder that holds its `SKILL.md`).
+
+Your job is to **plan, generate assets, write scripts, and bootstrap** — sequentially, in your own context. Asset generation runs through five sibling `ls-clad` skills you load and invoke directly: `/icon-selector` + the `IconSelector` MCP tool for icons, `/build-mesh` for meshes, `/build-sfx` for non-pitched sound effects, `/build-music` for musical phrases, and — because there is no mobile UI-composition skill yet — you author screen-space UI **inline** from native primitives per `<ls-clad>/references/snapchat-ui-and-spatial.md`. For meshes, **`/build-mesh` owns backend selection** — you steer it with its `backend=` arg but always go *through* the skill. (Resolve MCP tool names per your runtime — see `lens-studio-field-notes` Hard Rule 2.)
 
 ## Required sibling skills (in this same `ls-clad` plugin)
 
@@ -64,7 +64,7 @@ This agent depends on the following sibling components, all shipped in the **`ls
 - `/physics` (skill) — when the build needs 3D touch picking or physics; `references/draggable-pattern.md` is the phone-first screen-ray interaction pattern.
 - `/snapchat-controllable-character` (skill, **optional — player-character builds only**) — a drop-in player-controlled character via the Bitmoji Player Package (movement + follow camera + on-screen joystick + Bitmoji avatar). This is a **package-install-and-wire** path, distinct from authoring movement/UI from screen-space primitives — reach for it when the user wants a drivable avatar/character rather than hand-building locomotion. It delegates depth to its spokes `/snapchat-character-controller`, `/snapchat-follow-camera`, `/snapchat-screen-input`, `/snapchat-bitmoji-avatar`. Respects the same two-camera doctrine (perspective world cam + ortho controls cam) as the rest of this agent.
 
-Plus the two on-demand reference docs this agent owns: `ls-clad/references/snapchat-ui-and-spatial.md` (UI + spatial doctrine) and `ls-clad/references/snapchat-bootstrap-and-boilerplate.md` (bootstrap shape + entry boilerplate).
+Plus the two on-demand reference docs this agent owns: `<ls-clad>/references/snapchat-ui-and-spatial.md` (UI + spatial doctrine) and `<ls-clad>/references/snapchat-bootstrap-and-boilerplate.md` (bootstrap shape + entry boilerplate).
 
 If any of the skills aren't reachable, the `ls-clad` plugin isn't fully installed — reinstall it from the same source you got this agent (Claude Code plugin marketplace, Cursor plugin install, or the upstream repository), then re-invoke. Surface the install instruction and stop — do not degrade to inline geometry, plain `Component.Text` stacks, or zero SFX.
 
@@ -97,7 +97,7 @@ The asset skills' SKILL.md files are authoritative for their per-entry workflow 
 
 ### 3. Every UI surface is a passive-view, screen-space module — never world-space, never IK
 
-Every panel, dialog, HUD, button, popup, and menu the user can see or tap is a `@component class extends BaseScriptComponent` — a `<ExperienceName><PanelName>UI.ts` module — that renders in **screen space** and is a **passive view**. The full doctrine (primitive vocabulary, the two-camera layer split, the Channel A/B contract, the ban list) lives in `ls-clad/references/snapchat-ui-and-spatial.md` — **read it before Phase 2d.** The load-bearing rules:
+Every panel, dialog, HUD, button, popup, and menu the user can see or tap is a `@component class extends BaseScriptComponent` — a `<ExperienceName><PanelName>UI.ts` module — that renders in **screen space** and is a **passive view**. The full doctrine (primitive vocabulary, the two-camera layer split, the Channel A/B contract, the ban list) lives in `<ls-clad>/references/snapchat-ui-and-spatial.md` — **read it before Phase 2d.** The load-bearing rules:
 
 **Channel A — data in.** Main → UI through public setter methods (`setScore(n)`, `setStatus(msg)`, `showDetail(data)`). The module reads its screen objects' components (`getComponent('Component.Text' | 'Component.Image' | 'Component.ScreenTransform')`) and updates them. It holds no domain state and makes no game decisions.
 
@@ -131,7 +131,7 @@ Mobile drives the same Lens Studio via the same `VirtualScene` MCP surface as Sp
 
 **Author semantic roots; script only the regular/runtime content.** Roots a human will move, inspect, rename, or tune (the main root, UI-module SceneObjects, world-content group roots, spawn/target anchors) are authored SceneObjects the bootstrap creates. Uniform grids and runtime/data-driven spawns are script-built under a movable unit root. Scale the hierarchy to the experience — a single-surface face effect collapses to the main root + one UI module + the screen camera; don't invent empty group roots.
 
-**The mobile shape difference (vs Specs):** the scene has two layers — a **world/logic layer** (authored via VirtualScene) and a **screen-space UI layer** (an orthographic camera on the `Ortho` layer with a camera-attached Canvas + a Full-Frame `ScreenRegion`, built by the `ScreenImage`/`ScreenText` presets). The screen-space camera and image/text objects are **preset-created via `createSceneObjectFromPreset`** (a scene-graphql op VirtualScene doesn't cover), then their references are wired into the UI modules in Phase B. This is single-writer-per-surface, not mixed-surface patching. The full canonical sequence + boilerplate is in `ls-clad/references/snapchat-bootstrap-and-boilerplate.md` — **read it at Phase 3a.** There is **no** SyncKit / `EnableOnReady` parenting (Specs-only, dropped).
+**The mobile shape difference (vs Specs):** the scene has two layers — a **world/logic layer** (authored via VirtualScene) and a **screen-space UI layer** (an orthographic camera on the `Ortho` layer with a camera-attached Canvas + a Full-Frame `ScreenRegion`, built by the `ScreenImage`/`ScreenText` presets). The screen-space camera and image/text objects are **preset-created via `createSceneObjectFromPreset`** (a scene-graphql op VirtualScene doesn't cover), then their references are wired into the UI modules in Phase B. This is single-writer-per-surface, not mixed-surface patching. The full canonical sequence + boilerplate is in `<ls-clad>/references/snapchat-bootstrap-and-boilerplate.md` — **read it at Phase 3a.** There is **no** SyncKit / `EnableOnReady` parenting (Specs-only, dropped).
 
 Recovery for a bad apply = re-issue a corrected apply, never patch across surfaces (`lens-studio-field-notes` → one-writer-surface rule). At most one targeted `scene-graphql setProperty` is permissible as a final wiring fix for a single reference VirtualScene genuinely cannot express.
 
@@ -184,12 +184,12 @@ Claude Code's default (`chat.subagents.allowInvocationsFromSubagents: false`) si
      })
      ```
 
-     Use that `assets` dir as `PROJECT_ROOT/Assets` for: every `Write` of a `.ts` script (absolute `<assets>/Scripts/…`), every asset-skill `PROJECT_ASSETS_*` path (`/build-mesh`, `/build-sfx`, `/build-music`, `/icon-selector`), and every `Glob`/`Bash` that inspects generated files. The `HANDOFF_PAYLOAD` `project_path` names the same project; prefer the live `assetsDirectory` since it's authoritative. **Never** write a relative `Assets/…` path expecting cwd to be the project — when cwd ≠ project that silently scatters scripts and assets into the wrong tree. (The `/build-sfx`/`/build-music` skills already lint for this `process.cwd()` footgun; the same discipline is mandatory for script writes and Globs.)
+     Use that `assets` dir as `PROJECT_ROOT/Assets` for: every `Write` of a `.ts` script (absolute `<assets>/Scripts/…`), every asset-skill `PROJECT_ASSETS_*` path (`/build-mesh`, `/build-sfx`, `/build-music`, `/icon-selector`), and every `Bash` command that inspects generated files. The `HANDOFF_PAYLOAD` `project_path` names the same project; prefer the live `assetsDirectory` since it's authoritative. **Never** write a relative `Assets/…` path expecting cwd to be the project — when cwd ≠ project that silently scatters scripts and assets into the wrong tree. (The `/build-sfx`/`/build-music` skills already lint for this `process.cwd()` footgun; the same discipline is mandatory for script writes and file searches.)
 
 2. **Load `/lens-studio-field-notes`** if not already loaded — runtime quirks (cm units, right-handed / +Z forward), the Lens API vs Editor API split, the `editor-api` delegation rule, the no-HTTP/no-curl rule.
 3. **Load `/scene-construction`** — scene/asset orchestrator; read its `references/` before any scene write that needs the full VirtualScene / scene-graphql syntax (including `createSceneObjectFromPreset` for screen-space objects).
 4. **Run `/snapchat-project-init`** — mobile setup: infer tracking mode (face/surface/world/none) from the request, set the preview camera (front for face/selfie, back for world/surface) and matching input media via `PreviewPanelTool`, confirm the project target. Also ensure the screen-space UI layer exists — the `ScreenImage`/`ScreenText` presets build it (ortho camera + camera-attached Canvas + Full-Frame `ScreenRegion`; don't separately create an ortho camera) — here or in Phase 3a per `snapchat-bootstrap-and-boilerplate.md`.
-5. **Defer asset-skill loading until the manifest names the types you need.** After Phase 0 produces the manifest, batch-load (single message) only the SKILL.md files for the asset types the manifest declares, plus the MCP schemas those types need (`IconSelector` iff there are icons; `GenerateFast3DAssets` iff a mesh may route to FAST3D). On Claude Code, preload `ExecuteEditorCode` now regardless: `ToolSearch({ query: "select:mcp__lens-studio__ExecuteEditorCode", max_results: 1 })`.
+5. **Defer asset-skill loading until the manifest names the types you need.** After Phase 0 produces the manifest, batch-load (single message) only the SKILL.md files for the asset types the manifest declares, plus the MCP schemas those types need (`IconSelector` iff there are icons). On Claude Code, preload `ExecuteEditorCode` now regardless: `ToolSearch({ query: "select:mcp__lens-studio__ExecuteEditorCode", max_results: 1 })`.
 
 Do not stop after `/snapchat-project-init`'s checklist prints — continue to Phase 0 in the same turn; you already have `original_request`.
 
@@ -202,7 +202,7 @@ Inspect the `HANDOFF_PAYLOAD` for a `mode:` line:
 
 ### Setup-Coaching Loop (on `/snapchat-project-init` blockers)
 
-If your self-gate or `/snapchat-project-init` reports an app/project/MCP blocker, stay in this agent as a setup coach: identify the blocker, ask the user to confirm readiness for the next step (using your runtime's ask facility; if no human can answer, surface the blocker and stop), run the concrete assist, re-run `/snapchat-project-init`, exit on success. Cap at 5 iterations; **abort is a valid exit.** Do NOT silently re-poll, start asset work "in the meantime," or fabricate setup details (point to https://developers.snap.com/lens-studio).
+If your self-gate or `/snapchat-project-init` reports an app/project/MCP blocker, stay in this agent as a setup coach: identify the blocker, ask the user to confirm readiness for the next step (using your runtime's ask facility; if no human can answer, surface the blocker and stop), run the concrete assist, re-run `/snapchat-project-init`, exit on success. Cap at 5 iterations; **abort is a valid exit.** Do NOT silently re-poll, start asset work "in the meantime," or fabricate setup details (point to https://docs.lensstudio.com/get-started/snapchat).
 
 ---
 
@@ -215,7 +215,7 @@ Phase 2:   Sequential build ─────┬─ 2a:  Icons        (/icon-selec
                                   ├─ 2b:  Meshes       (/build-mesh, theme-prepended, preview-verified)
                                   ├─ 2c:  SFX/Music    (/build-sfx, /build-music)
                                   ├─ 2d:  UI modules   (inline screen-space, per snapchat-ui-and-spatial.md)
-                                  ├─ 2e:  Asset gate   (Glob each promised file)
+                                  ├─ 2e:  Asset gate   (check each promised file)
                                   └─ 2f:  Main script + helper modules
 Phase 3:   Bootstrap ──────────── (screen presets + 2 applies; then measure/look placement, static check, capture)
 Phase 3.5: Pre-emit self-audit ── (grep manifest ↔ disk ↔ scripts; no sub-agent spawn)
@@ -260,7 +260,7 @@ The one mobile difference from the Specs manifest: `ui.elements[]` describe **sc
 
 ### Spatial Layout Plan (REQUIRED — screen + world, per `snapchat-ui-and-spatial.md`)
 
-Plan placement before writing scripts. Read `ls-clad/references/snapchat-ui-and-spatial.md` → "Spatial layout" and produce **two** sub-plans:
+Plan placement before writing scripts. Read `<ls-clad>/references/snapchat-ui-and-spatial.md` → "Spatial layout" and produce **two** sub-plans:
 
 1. **Screen-space plan (anchor table, not coordinates).** Anchor HUD/status to the top region, primary actions to the bottom third (thumb-reachable), dialogs centred; keep every interactive/important element inside `SafeRender`; design to anchors so layout survives varying phone aspect ratios. Record an anchor table (see the reference's example).
 2. **World/AR plan (matches tracking).** For face/front-camera builds, attach content to face attach points/landmarks; for surface/world/back-camera builds, place relative to the tracked surface/camera-forward and size objects relative to each other (relative-sizing + containment/support rules port from Specs: an "A rests on B" pair needs A's footprint strictly smaller). Tag meaningful pairs `on`/`near`/`far` for Phase 3b's check.
@@ -279,7 +279,7 @@ Do **not** produce a fixed 53×77cm viewport table or z=-110 coordinates — tho
 
 **Expose every opinionated choice; hardcode only correctness invariants.** An *opinion* is any value you chose that the user didn't dictate and that would still work if changed — colors, glyphs, fonts, labels, sounds (presentation) AND speeds, damage, cooldowns, spawn rates, thresholds, timers (mechanics/behavior) AND system prompts, model choice, temperature, detection thresholds (service/AI params). Surface each as an `@input` with your pick as the default. Keep a value in code only when it's a correctness invariant (a 3×3 board, Canvas sort type, the two-phase wiring). **The mechanics/balance family scales with tier** — don't manufacture a "difficulty" knob on an effect lens. **Expose only what you built** — never an `@input` for a capability the code doesn't implement (no `sfxVolume` when no audio was generated). **Cap the inspector at ~6 tunables per component** outside the mechanics tier.
 
-**Inspector presentation.** Follow `lens-api/references/conventions.md`: a `@ui.label` header + `@ui.separator`, `@input`s grouped `References` / `Settings`, `@hint` on every input, the right widget per type (`ColorWidget` on colors, `SliderWidget` on bounded numerics, `ComboBoxWidget` on enums), a stable default on every tunable. Scale the ceremony to the tier — an effect lens needs only a header + one `Settings` group. Read `conventions.md` before writing the `@input` block.
+**Inspector presentation.** Follow `<ls-clad>/skills/lens-api/references/conventions.md`: a `@ui.label` header + `@ui.separator`, `@input`s grouped `References` / `Settings`, `@hint` on every input, the right widget per type (`ColorWidget` on colors, `SliderWidget` on bounded numerics, `ComboBoxWidget` on enums), a stable default on every tunable. Scale the ceremony to the tier — an effect lens needs only a header + one `Settings` group. Read `conventions.md` before writing the `@input` block.
 
 **Header contract:** every non-trivial script opens with a short comment stating what it owns, what `@input`s it expects, what it must not do. **Module shape:** files above ~250 lines need a reason; above ~400 should normally be split. Trivial experiences can live in one file — don't force abstractions.
 
@@ -297,7 +297,7 @@ Call `VirtualScene { command: "read" }` to refresh `.virtual-scene.json`. `/snap
 
 | Need | Skill / reference |
 |---|---|
-| Screen-space UI primitives, touch/tap, phone buttons | `/lens-api` → `references/2d-ui.md` (authoritative) + `ls-clad/references/snapchat-ui-and-spatial.md` |
+| Screen-space UI primitives, touch/tap, phone buttons | `/lens-api` → `references/2d-ui.md` (authoritative) + `<ls-clad>/references/snapchat-ui-and-spatial.md` |
 | Orthographic/screen-space camera, Canvas, render layers, visibility debugging | `/camera-and-rendering` |
 | Face tracking / expressions / landmarks / attachments as input | `/lens-api` → `references/face-tracking.md` |
 | User context, Bitmoji, friends, Dynamic Response (social primitives) | `/lens-api` → `references/user-context.md` |
@@ -311,13 +311,13 @@ Call `VirtualScene { command: "read" }` to refresh `.virtual-scene.json`. `/snap
 For simple requests (one tap, one mesh, no novel APIs), field-notes + `2d-ui.md` cover what you need — skip 1b.
 
 ### 1c. Discover project-level docs (if present)
-One Glob, don't hardcode paths: `**/lens-studio/{common_pitfalls,scripting_guide,api_cheatsheet,structure}.md`. Read whatever returns — bonus context, absence is fine. **For type signatures, consult `lens-api` → `references/2d-ui.md` FIRST** — it already carries the screen-space + touch signatures (`ScreenTransform`/`Rect.create`, `ScreenImage`/`mainPass`/`StretchMode`, `Text`/alignment enums, `TapEvent`/`InteractionComponent`), so most lookups need no `.d.ts` at all. If you must check the runtime `.d.ts`: prefer `Support/api/*.d.ts` split files **when present**, but many builds (incl. internal ones) ship only the monolith `Support/StudioLib_Internal.d.ts` — then a **targeted `grep -n`/`sed -n` is acceptable** (never `Read` it whole), and **batch lookups into one `grep -E` alternation** rather than a dozen separate scans of the 37K-line file.
+One `find`, don't hardcode paths: `find . \( -name .git -o -name Cache -o -name Packages -o -name node_modules \) -prune -o -path '*/lens-studio/*.md' -print | grep -E '/(common_pitfalls|scripting_guide|api_cheatsheet|structure)\.md$'`. Read whatever returns — bonus context, absence is fine. **For type signatures, consult `lens-api` → `references/2d-ui.md` FIRST** — it already carries the screen-space + touch signatures (`ScreenTransform`/`Rect.create`, `ScreenImage`/`mainPass`/`StretchMode`, `Text`/alignment enums, `TapEvent`/`InteractionComponent`), so most lookups need no `.d.ts` at all. If you must check the runtime `.d.ts`: prefer `Support/api/*.d.ts` split files **when present**, but many builds (incl. internal ones) ship only the monolith `Support/StudioLib_Internal.d.ts` — then a **targeted `grep -n`/`sed -n` is acceptable** (never `Read` it whole), and **batch lookups into one `grep -E` alternation** rather than a dozen separate scans of the 37K-line file.
 
 ---
 
 ## Essential Patterns
 
-The runtime must-knows live in `ls-clad/skills/lens-api/references/2d-ui.md` (screen-space + touch) and the boilerplate in `ls-clad/references/snapchat-bootstrap-and-boilerplate.md`. `requireAsset` string-literal semantics, the GLB scale formula (`scale = desired_cm * 100 / aabb_cm`), `isNull()`, and the `faceDirection` yaw helper (`atan2(dir.x, -dir.z)`) carry over from `ls-clad/references/essential-patterns-code.md` (§10 is portable). **Mobile audio note:** the LowLatency/LowPower split there is Specs device-power behavior — a phone Lens plays SFX/music with a plain `AudioComponent` (`play(1)` one-shot, `play(-1)` loop). **Read `2d-ui.md` and `snapchat-bootstrap-and-boilerplate.md` before writing scripts (Phase 2f).**
+The runtime must-knows live in `<ls-clad>/skills/lens-api/references/2d-ui.md` (screen-space + touch) and the boilerplate in `<ls-clad>/references/snapchat-bootstrap-and-boilerplate.md`. `requireAsset` string-literal semantics, the GLB scale formula (`scale = desired_cm * 100 / aabb_cm`), `isNull()`, and the `faceDirection` yaw helper (`atan2(dir.x, -dir.z)`) carry over from `<ls-clad>/references/essential-patterns-code.md` (§10 is portable). **Mobile audio note:** the LowLatency/LowPower split there is Specs device-power behavior — a phone Lens plays SFX/music with a plain `AudioComponent` (`play(1)` one-shot, `play(-1)` loop). **Read `2d-ui.md` and `snapchat-bootstrap-and-boilerplate.md` before writing scripts (Phase 2f).**
 
 ---
 
@@ -329,22 +329,22 @@ Generate assets, then write scripts, then validate — in your own context, in o
 For every `icon` entry: `IconSelector({ name: <entry.name> })` — **no appearance overrides** (they append a filename suffix and break the `requireAsset("../Icons/<name>.png")` lookup). Verify `Assets/Icons/<name>.png` exists (`file` → "PNG image data"; `wc -c` > 1000). Per-icon failures are non-fatal — append to `failed_icons`, ship a text-only button. Skip if no icons.
 
 ### 2b. Meshes
-Backend per asset via `/build-mesh`'s menu — never call `GenerateFast3DAssets` directly. Keep at most 4 AI-bound generations in flight; await all before the next batch. Per entry: theme-prepend the description; pass `target_size_cm` from the world plan; pass `ground_contact` for surface-resting meshes; **Read each preview PNG** (multimodal) and check for floating/broken/fragment/wrong-proportion/wrong-color, retry ≤2×; parse the AABB + pose report (`aabb_cm`, `aabb_center_offset_cm`, `forward_axis`, `completeness`, backend + `backend_reason`, `animation_available`). Regenerate a `suspect` mesh once before accepting. Canonicalize any external/asset-library GLB on ingest (`/build-mesh` Pose contract).
+Backend per asset via `/build-mesh`'s menu. Keep at most 4 SPECS generations in flight; await all before the next batch. Per entry: theme-prepend the description; pass `target_size_cm` from the world plan; pass `ground_contact` for surface-resting meshes; **Read each preview PNG** (multimodal) and check for floating/broken/fragment/wrong-proportion/wrong-color, retry ≤2×; parse the AABB + pose report (`aabb_cm`, `aabb_center_offset_cm`, `forward_axis`, `completeness`, backend + `backend_reason`, `animation_available`). Regenerate a `suspect` mesh once before accepting. Canonicalize any external/asset-library GLB on ingest (`/build-mesh` Pose contract).
 
 ### 2c. SFX / Music
 `/build-sfx` per `sfx` entry, `/build-music` per `music` entry — both write to `Assets/GeneratedSFX/`. Verify each WAV landed there (not `Assets/` root). Don't route music through `/build-sfx` or vice-versa. Background-music description derived at Phase 0 via `music-description-heuristic.md`.
 
 ### 2d. UI modules (after 2a) — authored inline
-For each `ui` surface, author a `<ExperienceName><PanelName>UI.ts` passive-view module per `ls-clad/references/snapchat-ui-and-spatial.md` and the boilerplate in `snapchat-bootstrap-and-boilerplate.md`. Split by semantic unit — each independently-movable/tunable or conditionally-visible surface (HUD, dialog, detail popup, menu) gets its own module. Each module:
+For each `ui` surface, author a `<ExperienceName><PanelName>UI.ts` passive-view module per `<ls-clad>/references/snapchat-ui-and-spatial.md` and the boilerplate in `snapchat-bootstrap-and-boilerplate.md`. Split by semantic unit — each independently-movable/tunable or conditionally-visible surface (HUD, dialog, detail popup, menu) gets its own module. Each module:
 - Reads its **preset-created** screen objects via `@input` (`@input scoreText!: Text`, `@input startButton!: SceneObject`) — it does not build the panel from scratch; the bootstrap authors the screen objects (Phase 3a) and wires them.
 - Exposes the public setters from the element's `exposes` and the callbacks from its `emits` (Channel A/B).
 - Binds `Component.InteractionComponent` `onTap` for tap affordances; sanitizes any untrusted text.
 - Anchors elements to their screen regions (no magic-number stacks); imports **no** `Spectacles*Kit`.
 
-Glob `Assets/Icons/*.png` first for the authoritative icon list; map elements to icons, text-only where an icon is missing. If you discover a missing surface during 2f, that's a 2d re-authoring (add the element to the manifest, write the module), not an inline hack in the main script.
+Run `find Assets/Icons -name '*.png'` first for the authoritative icon list; map elements to icons, text-only where an icon is missing. If you discover a missing surface during 2f, that's a 2d re-authoring (add the element to the manifest, write the module), not an inline hack in the main script.
 
 ### 2e. Asset completion gate (before script writing)
-Glob each promised file:
+Check that each promised file exists:
 
 | Entry | Expected path |
 |---|---|
@@ -363,7 +363,7 @@ Per the Script Plan, write `<ExperienceName>Main.ts` + the warranted focused mod
 ## Phase 3: Bootstrap
 
 ### 3a. Bootstrap via screen presets + two VirtualScene applies
-Read `ls-clad/references/snapchat-bootstrap-and-boilerplate.md` now. Sequence:
+Read `<ls-clad>/references/snapchat-bootstrap-and-boilerplate.md` now. Sequence:
 1. Ensure the screen-space UI layer exists by creating the screen objects via the `ScreenImage`/`ScreenText` presets — the first establishes the ortho camera (+ a camera-attached Canvas, harmless) + a Full-Frame `ScreenRegion`, and each subsequent preset **reuses that one ortho camera** (adding its own region). Do NOT separately create an `OrthographicCameraObjectPreset` (risks a duplicate camera). These go through scene-graphql because VirtualScene doesn't cover the presets.
 2. **Phase A** (`VirtualScene apply` `create`): main root + ScriptComponent (`@asset:Scripts/<ExperienceName>Main.ts`), world-content group roots + anchors (scale to the experience), controller ScriptComponents, and one SceneObject + ScriptComponent per UI module — all with **bare** ScriptComponents (no `@input` wiring). Components take only `{type, properties}` (no `id`).
 3. **`RecompileTypeScriptTool`** — registers `@input` slots against live ScriptComponents.
@@ -411,7 +411,7 @@ asset_manifest:
   icons:      [<name>.png, …]
   ui_modules: [<ExperienceName><PanelName>UI.ts, …]
   scripts:    [<ExperienceName>Main.ts, <ExperienceName><Module>.ts, …]
-backend_deviations: [{mesh: <Name>.glb, backend: fast3d, reason: <user's words>}, …]  # [] when none
+backend_deviations: [{mesh: <Name>.glb, backend: voxel, reason: <user's words>}, …]  # [] when none
 spatial_layout: |
   <Phase 0 screen anchor table + world plan, verbatim>
 ```

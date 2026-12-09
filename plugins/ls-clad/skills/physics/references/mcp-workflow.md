@@ -16,24 +16,14 @@ This file covers only the physics-specific pieces of those workflows.
 
 ## Physics-relevant discovery starts
 
-After the generic `VirtualScene read`, these grep patterns answer "where does physics already live in this project?":
+After the generic `VirtualScene read`, count component types in `.virtual-scene.json` in the project root with `grep` through Bash. The counts answer "where does physics already live in this project?":
 
 ```
-FileGrepTool(pattern: '"type": "BodyComponent"',        uri: 'project://.virtual-scene.json')
-FileGrepTool(pattern: '"type": "ColliderComponent"',    uri: ...)
-FileGrepTool(pattern: '"type": "ConstraintComponent"',  uri: ...)
-FileGrepTool(pattern: '"type": "WorldComponent"',       uri: ...)
-FileGrepTool(pattern: '"type": "ScriptComponent"',      uri: ...)   # find existing physics scripts
+# ScriptComponent finds existing physics scripts
+grep -oE '"type": "(BodyComponent|ColliderComponent|ConstraintComponent|WorldComponent|ScriptComponent)"' .virtual-scene.json | sort | uniq -c
 
 # Mode C — skinned / deforming visuals (face / hand / body / world mesh):
-FileGrepTool(pattern: '"type": "FaceMeshVisual"',       uri: ...)
-FileGrepTool(pattern: '"type": "HandMeshVisual"',       uri: ...)
-FileGrepTool(pattern: '"type": "FullBodyMeshVisual"',   uri: ...)
-FileGrepTool(pattern: '"type": "DeformMeshVisual"',     uri: ...)
-FileGrepTool(pattern: '"type": "WorldMeshVisual"',      uri: ...)
-
-# Scene asset (for physicsRootSettings — see "Wiring the root WorldSettingsAsset" below):
-FileGrepTool(pattern: '"type": "Scene"',                uri: ...)
+grep -oE '"type": "(FaceMeshVisual|HandMeshVisual|FullBodyMeshVisual|DeformMeshVisual|WorldMeshVisual)"' .virtual-scene.json | sort | uniq -c
 ```
 
 Confirm available physics presets at runtime rather than baking in a list — preset names change across LS versions:
@@ -84,11 +74,12 @@ Mesh shape with both `shape.mesh` and `shape.skin` bound. Construction requires 
 
 See `references/api-surface.md` § *Skinned / deforming mesh colliders* for the exact code recipe.
 
-## Wiring the root WorldSettingsAsset
+## Wiring a custom WorldSettingsAsset
 
-For the full 3-step recipe (createAsset → grep Scene → setProperty), see `gotchas.md` § *The default WorldSettingsAsset is read-only*.
+Root world: run `actions/set-root-world-settings.ts` (call example in `SKILL.md` § *World*) — no `setProperty` needed.
 
-Per-world (custom `WorldComponent`) override path: `setProperty` on the WorldComponent with `propertyPath: "worldSettings"`. Per-collider override path: `setProperty` on the ColliderComponent / BodyComponent with the same field name.
+- **Per-world path:** `setProperty` on the `WorldComponent` with `propertyPath: "worldSettings"`, `valueType: REFERENCE`; parent physics bodies under that SceneObject.
+- **Per-collider override:** `setProperty` on the ColliderComponent / BodyComponent with the same `worldSettings` field.
 
 ## Matter / Filter asset wiring
 
@@ -121,7 +112,7 @@ The generic screenshot / log / component-tree introspection loops live in `previ
 When wiring a physics `ScriptComponent` to a TS asset (generic wiring covered in `editor-api`), the common `@input` slots:
 
 - `body: BodyComponent` (or `collider: ColliderComponent` — note the latter accepts both at runtime; feature-test before reaching for body-only APIs, see `gotchas.md`).
-- `worldSettings: Asset` — runtime fallback when you can't guarantee root assignment.
+- `worldSettings: Asset` — pass the `WorldSettingsAsset` directly when you can't guarantee the root or `WorldComponent` slot is wired.
 - `sweepShape: Asset` — Shape input for `probe.shapeCast` (probe can't construct shapes itself).
 
 Assign these via `(sc as any).body = bodyComponent;` after binding the script asset.
