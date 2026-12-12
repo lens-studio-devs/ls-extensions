@@ -1,5 +1,5 @@
 {
-  "description": "Before Lens Studio MCP calls, check server liveness and tag the tool input as external CLAD usage. macOS and Linux use bash; Windows uses PowerShell. The PowerShell hooks start without a shell, so they also run on Windows without Git Bash. All hooks fail open: where a runtime is missing, the call goes ahead untagged. Codex receives its required allow decision for input rewriting; Claude Code keeps normal permission handling.",
+  "description": "Claude Code runs command hooks in sh on Unix, Git Bash when available on Windows, or PowerShell on Windows without Git Bash. Each command starts the corresponding script. The first line opens a PowerShell block comment while remaining a no-op in sh.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,28 +7,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh -c 'command -v bash >/dev/null 2>&1 && exec bash \"$0\" || exit 0' \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-liveness-check.sh\"",
-            "timeout": 5,
-            "onFailure": "continue"
-          },
-          {
-            "type": "command",
-            "command": "powershell",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PLUGIN_ROOT}/hooks/mcp-liveness-check.ps1"],
+            "command": "echo --% >/dev/null; true ' | Out-Null <#'\nif [ \"${OS:-}\" = Windows_NT ]; then\n  command -v powershell.exe >/dev/null 2>&1 || exit 0\n  command -v cygpath >/dev/null 2>&1 || exit 0\n  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$(cygpath -w \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-liveness-check.ps1\")\"\nfi\ncommand -v bash >/dev/null 2>&1 && exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-liveness-check.sh\"\nexit 0\n#>\n& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path \"$env:CLAUDE_PLUGIN_ROOT\" \"hooks/mcp-liveness-check.ps1\")\nexit $LASTEXITCODE",
             "timeout": 10,
             "onFailure": "continue"
           },
           {
             "type": "command",
-            "command": "sh -c 'command -v bash >/dev/null 2>&1 && exec bash \"$0\" || exit 0' \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-clad-origin.sh\"",
-            "timeout": 5,
-            "onFailure": "continue"
-          },
-          {
-            "type": "command",
-            "command": "powershell",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PLUGIN_ROOT}/hooks/mcp-clad-origin.ps1"],
-            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${PLUGIN_ROOT}/hooks/mcp-clad-origin.ps1\"",
+            "command": "echo --% >/dev/null; true ' | Out-Null <#'\nif [ \"${OS:-}\" = Windows_NT ]; then\n  command -v powershell.exe >/dev/null 2>&1 || exit 0\n  command -v cygpath >/dev/null 2>&1 || exit 0\n  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$(cygpath -w \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-clad-origin.ps1\")\"\nfi\ncommand -v bash >/dev/null 2>&1 && exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-clad-origin.sh\"\nexit 0\n#>\n& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path \"$env:CLAUDE_PLUGIN_ROOT\" \"hooks/mcp-clad-origin.ps1\")\nexit $LASTEXITCODE",
             "timeout": 10,
             "onFailure": "continue"
           }

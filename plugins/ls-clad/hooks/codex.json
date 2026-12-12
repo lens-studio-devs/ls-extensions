@@ -1,0 +1,26 @@
+{
+  "description": "Run the Lens Studio liveness check and origin tagger once per MCP call using the command for the current platform.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__lens[-_]studio__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'command -v bash >/dev/null 2>&1 && exec bash \"$0\" || exit 0' \"${PLUGIN_ROOT}/hooks/mcp-liveness-check.sh\"",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${PLUGIN_ROOT}/hooks/mcp-liveness-check.ps1\"",
+            "timeout": 10,
+            "onFailure": "continue"
+          },
+          {
+            "type": "command",
+            "command": "sh -c 'command -v bash >/dev/null 2>&1 && exec bash \"$0\" || exit 0' \"${PLUGIN_ROOT}/hooks/mcp-clad-origin.sh\"",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${PLUGIN_ROOT}/hooks/mcp-clad-origin.ps1\"",
+            "timeout": 10,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ]
+  }
+}
