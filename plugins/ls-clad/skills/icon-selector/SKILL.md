@@ -13,7 +13,7 @@ Two sources supply icons. Pick one per icon, then return the exact name (or path
 
 | Source | Use when | Output |
 |---|---|---|
-| **`IconSelector` MCP tool** (Material Symbols; curated names in `references/material-icons-curated.md`) | Default for the build pipeline (its icon step and verification expect `Assets/Icons/<name>.png`), or when the glyph is not in the SPECS set. | `Assets/Icons/<name>.png` |
+| **`IconSelector` MCP tool** (Material Symbols; curated names in `references/material-icons-curated.md`) | Default for the build pipeline (its icon step and verification expect `Assets/Icons/<assetName>.png`), or when the glyph is not in the SPECS set. | `Assets/Icons/<assetName>.png`, with `assetName` from the tool result |
 | **`Icons` package** (SPECS Iconography, a fixed set of PNG textures) | The project already has Icons (UIKit 4.0 depends on it) and the installed catalog has the glyph. | A `Texture` input wired to the catalog texture (its package-relative path and asset UUID); never a `requireAsset` path into the package |
 
 **No guessed names, from either source.** Use a name from the curated list or the
@@ -50,11 +50,11 @@ IconSelector({ name: "close" })
 
 **One call per icon.** Call once per icon — do not batch.
 
-Icons are imported to `Assets/Icons/<name>.png` automatically by the MCP tool.
+The tool imports the icon to `Assets/Icons/<assetName>.png`, where `assetName` is a field of its result. Use `assetName`, not the name you passed, for the file path, the verification and `requireAsset`. When you pass an older Material Icons name, the tool imports the current icon under the current name: `place` gives `location_on.png`, and the result's `requestedName` holds `place`.
 
 If an icon appears missing or corrupted after import, see `references/import-troubleshooting.md`.
 
-**If `IconSelector` itself fails or returns no usable asset** (after the one-retry gate in `lens-studio-field-notes` Hard Rule 5), do not re-issue the call repeatedly. Fall back to a catalog icon from the installed `Icons` package if it is installed and has the glyph: report it as `{name, path, uuid, source: "package"}` (the package-relative path and the texture asset's UUID from the installed catalog) and hand it to a script only as a wired `Texture` input — the UI module declares `@input <name>Icon: Texture` and the bootstrap step wires the UUID by reference. `requireAsset` cannot load a path inside the packed `Icons` package; a script that tries fails at load. Otherwise fall back to a text or emoji glyph on the element (or omit the icon). Continue the build and note the substitution in your report. Decide this from the tool result alone — never from an assumption about the runtime or environment. **Only `requireAsset` a path `IconSelector` actually produced** (it imports to `Assets/Icons/<name>.png`, loaded as `requireAsset("../Icons/<name>.png")`).
+**If `IconSelector` itself fails or returns no usable asset** (after the one-retry gate in `lens-studio-field-notes` Hard Rule 5), do not re-issue the call repeatedly. Fall back to a catalog icon from the installed `Icons` package if it is installed and has the glyph: report it as `{name, path, uuid, source: "package"}` (the package-relative path and the texture asset's UUID from the installed catalog) and hand it to a script only as a wired `Texture` input — the UI module declares `@input <name>Icon: Texture` and the bootstrap step wires the UUID by reference. `requireAsset` cannot load a path inside the packed `Icons` package; a script that tries fails at load. Otherwise fall back to a text or emoji glyph on the element (or omit the icon). Continue the build and note the substitution in your report. Decide this from the tool result alone — never from an assumption about the runtime or environment. **Only `requireAsset` a path `IconSelector` actually produced** (it imports to `Assets/Icons/<assetName>.png`, loaded as `requireAsset("../Icons/<assetName>.png")`).
 
 ## Loading an imported icon in code
 

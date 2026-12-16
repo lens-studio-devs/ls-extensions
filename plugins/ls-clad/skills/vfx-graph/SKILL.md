@@ -25,7 +25,9 @@ This skill is for **creating or editing custom particle effects** — `.graphVfx
 
 VFX Graph (`.graphVfx` → `VFXAsset` → `VFXComponent`) is a **different system** from GPU Particles (`GPUParticles*Preset` → `RenderMeshVisual` + `GPU Particles.mat`). Picking a `GPUParticles*Preset` gives you the GPU Particles system and your `.graphVfx` won't render. If you deliberately want GPU Particles (a quick preset, no graph authoring), see [§9 GPU Particles](#9-gpu-particles-a-preset-based-system-separate-from-vfx-graph).
 
-**There is no preset for VFX Graph today** — don't search `presets(type: SceneObject)` / `presets(type: Component)` for one. And don't try to wire one after the fact via `setProperty(..., "VFXAsset" | "vfxAsset" | "asset", ...)` or `VirtualScene apply.modify` — those fail because `VFXComponent` has no editor-side JS-bound properties beyond the base Component fields.
+**There is no preset for VFX Graph today** — don't search `presets(type: SceneObject)` / `presets(type: Component)` for one. Place a new VFX with the action below on every Lens Studio version.
+
+On Lens Studio before 5.27, `VFXComponent` has no Editor API properties beyond the base Component fields: do not set its asset with `setProperty(..., "VFXAsset" | "vfxAsset" | "asset", ...)` or `VirtualScene apply.modify`. On Lens Studio 5.27 or later, the Editor API binds `VFXComponent.vfxAsset`: to change the asset of an existing VFX component, set that property from `ExecuteEditorCode`. Take the version from the `lensStudioVersion` that the [`lens-studio-router`](../lens-studio-router/SKILL.md) gate returns. Without it, read `version` from the `LensStudio:App` module with `ExecuteEditorCode`. When the version is still unknown, as on some dev builds, follow the before-5.27 rule.
 
 **Use `AssetManager.instantiate()` from `ExecuteEditorCode`** — the native path that drag-and-drop uses. Call the path-backed action with the stable VFX asset ID as structured runtime `args`.
 

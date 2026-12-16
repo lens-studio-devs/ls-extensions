@@ -28,14 +28,14 @@ diagnosing and after context compaction.
 ## Prerequisites
 
 - **The Lens Studio MCP** — required for every step (opening the panel, listing scenarios, executing scenarios). It exposes capabilities for executing code in the editor context and for driving the LEAF panel (open, list scenarios, run scenarios). If those capabilities are unavailable, stop and report — do not fall back to shell commands.
-- **LeafPlugin installed** — install the LeafPlugin from Lens Studio's Asset Library → Plugin Manager if missing. If any LEAF-specific capabilities are missing from the Lens Studio MCP, the LeafPlugin is likely too old — ask the user to update it from the Lens Studio Asset Library and restart Lens Studio before continuing.
+- **The LEAF plugin** — it ships inside the Leaf package. Step 1 checks it with the LEAF status capability (`leaf_status`). When any LEAF tool reports that LEAF is not installed or is out of date, go back to Step 1.
 - **At least one registered LEAF scenario** — author with the `specs-leaf-write-scenarios` skill if none exist.
 
-## Step 1: Verify the LeafPlugin is installed
+## Step 1: Check the LEAF plugin
 
-Use the editor-code execution capability to check that the LeafPlugin (id `com.snap.leaf.LeafPlugin`) is registered in the running Lens Studio instance. The result should be a boolean indicating whether the plugin is present.
+Call the Lens Studio MCP tool `leaf_status` with no arguments. Do not look for a plugin id with editor code.
 
-If the plugin is not installed, tell the user to install the LeafPlugin from the Lens Studio Asset Library and enable it under **Settings → Plugin Manager**, then restart Lens Studio. Do not proceed until it is installed.
+If the result has a `nextStep`, give the user that text and wait until they say it is done. Then call `leaf_status` again. A `nextStep` that only says the LEAF panel is not open is the exception: continue, because Step 2 opens the panel. Continue to Step 2 when `pluginInstalled` is `true` and no other `nextStep` is set.
 
 ## Step 2: Open the LEAF panel
 
@@ -99,7 +99,7 @@ Report results using this template:
 ```
 ## LEAF preview run
 
-**LeafPlugin:** already installed | installed during this run
+**LEAF plugin:** already installed | installed during this run
 **Scenarios discovered:** <n>
 
 | Scenario | Outcome | Detail |

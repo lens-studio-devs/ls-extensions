@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
 
 ## TL;DR
 
-`RunAndCollectLogsTool` returns parsed log content **inline** in its result object. You do NOT slice the file with `awk` for normal use — the tool already did the settle-window wait and the severity-filtered partition for you.
+`RunAndCollectLogsTool` returns parsed log content **inline** in its result object. You do NOT slice the file with `awk` for normal use — the tool already did the collection-window wait and the severity-filtered partition for you.
 
 ```
 result = RunAndCollectLogsTool(…)
@@ -39,7 +39,7 @@ If `errors` is empty AND `prints` is non-empty AND `firstActivityAtMs` is non-nu
 ## Workflow
 
 1. **Compile first.** Call `RecompileTypeScriptTool`. On `status: "failed"`, read its `errors` and stop.
-2. **Run.** Call `RunAndCollectLogsTool` with default settle parameters. Returns the inline result above.
+2. **Run.** Call `RunAndCollectLogsTool` with its default collection window. Returns the inline result above.
 3. **Read fields, in order:**
    - `errors.length > 0` → there are runtime problems. The original level prefix (`E`/`W`/`F`) is at the head of each line so severity is visible inline. Diagnose using "Common error patterns" below.
    - `errors.length == 0 && prints.length > 0` → the Lens ran cleanly. Ship.
@@ -69,15 +69,16 @@ When `errors` and `prints` are both empty after a `succeeded` recompile, work th
 | `errors` | `^E .*Lens has been reset more than \d+ times` | Reset loop — script throws on every onAwake. (See "Diagnose empty results" for fix.) |
 | `tail` | `Stack trace:` followed by `@…:N:N` lines | JS stack frames. The first `@…/Assets/…/X.ts:N:N` line is the user-script source location. |
 
-## Tuning the settle window
+## Tuning the collection window
 
-Defaults (`settleMinMs: 600, settleQuietMs: 200, settleMaxMs: 1500`) work for most Lenses. Only override when:
+The tool's defaults work for most Lenses. The tool schema owns the defaults and ranges. Override only in these cases:
 
 | Situation | Override |
 |---|---|
-| Script has a long async `onAwake` (e.g. waits for a remote fetch before printing) | `settleMaxMs: 5000` and raise `settleQuietMs` past the longest expected gap between prints. |
-| Script prints every frame (continuous-print) | The settle window will always run to `settleMaxMs`; lower `settleMaxMs` if you don't need that much context. |
-| You only need the reset signal, no settle | `settleQuietMs: 0` returns immediately at the reset boundary. Faster, but `onAwake`/`onStart` errors and prints will be missed. |
+| Script has a long async `onAwake` (e.g. waits for a remote fetch before printing) | Raise `maxWindowMs`, and raise `quietWindowMs` past the longest expected gap between prints. |
+| The Lens prints a known line when it is done (e.g. `LEAF_SUMMARY`) | Pass that text as `untilText`. `maxWindowMs` still caps the wait. |
+| Script prints every frame (continuous-print) | The call runs to `maxWindowMs`; lower `maxWindowMs` if you don't need that much context. |
+| You only need the reset signal | `quietWindowMs: 0` returns at the start. `onAwake`/`onStart` errors and prints are missed. |
 
 ## When content was capped
 

@@ -88,7 +88,7 @@ Asset generation goes through the asset skills and their validation contracts �
 
 | Manifest entry type | Skill | What it produces |
 |---|---|---|
-| `icon` | `/icon-selector` + `IconSelector` MCP tool | `Assets/Icons/<name>.png` |
+| `icon` | `/icon-selector` + `IconSelector` MCP tool | `Assets/Icons/<assetName>.png` |
 | `mesh` | `/build-mesh` | `Assets/GeneratedMeshes/<Name>.glb` (+ preview PNGs) |
 | `mesh` (animated/articulated) | `/mesh-builder-scripting` | `Assets/Scripts/<Name>Mesh.ts` (code-authored MeshBuilder geometry; articulation/animation comes free as transform animation of sub-meshes) |
 | `sfx` | `/build-sfx` | `Assets/GeneratedSFX/<Name>.wav` (UI clicks, impacts, sweeps, foley, ambient, retro 8-bit) |
@@ -582,9 +582,9 @@ Static SPECS meshes use `SubmitSpecsAssetJobs` and `AwaitSpecsAssetJobsBarrier`:
 For every `icon` entry in the manifest:
 
 1. Call the `IconSelector` MCP tool: `IconSelector({ name: <entry.name> })`. **Don't pass appearance overrides** (`style`, `fill`, `weight`, `grade`, `opticalSize`, `color`) — the defaults are Specs-recommended, and any override appends a suffix to the filename (`<name>_outlined_wght400.png`) which breaks `/specs-build-ui`'s `requireAsset("../Icons/<name>.png")` lookup. `size` is optional (defaults to 512); omit it unless you have a specific resolution need.
-2. Verify the output exists at `Assets/Icons/<entry.name>.png`:
-   - `Bash: file Assets/Icons/<name>.png` → must contain `"PNG image data"`. Resolution will be `512 x 512` by default.
-   - `Bash: wc -c < Assets/Icons/<name>.png` → must be `> 1000` (sanity check for LFS pointer or truncated write).
+2. Verify the output exists at `Assets/Icons/<assetName>.png`, with `assetName` from the tool result (it can differ from `<entry.name>`; see `/icon-selector`). Use `assetName` as the icon's name in every later phase.
+   - `Bash: file Assets/Icons/<assetName>.png` → must contain `"PNG image data"`. Resolution will be `512 x 512` by default.
+   - `Bash: wc -c < Assets/Icons/<assetName>.png` → must be `> 1000` (sanity check for LFS pointer or truncated write).
    - On failure, re-read the tool result for an `errors` field. Most common cause is a misspelled icon name — pick an alternative from the curated catalog and retry (max 2 retries).
 
 **Per-icon failures are non-fatal.** If an icon can't be imported after retries, append it to a `failed_icons` list and continue. `/specs-build-ui` (Phase 2d) will render a text-only fallback for that element. Skip Phase 2a entirely if there are no `icon` entries.

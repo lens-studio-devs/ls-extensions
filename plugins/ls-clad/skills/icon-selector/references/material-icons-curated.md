@@ -39,10 +39,8 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `settings` — Settings gear
 - `delete` — Delete / trash
 - `favorite` — Favorite heart (filled)
-- `favorite_border` — Favorite heart (outline)
 - `share` — Share
 - `bookmark` — Bookmark (filled)
-- `bookmark_border` — Bookmark (outline)
 - `check_circle` — Confirmed / success circle
 - `add` — Add / plus
 - `remove` — Remove / minus
@@ -66,18 +64,16 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `chat_bubble` — Chat bubble (alt)
 - `call` — Phone call
 - `call_end` — End call
-- `email` — Email envelope
+- `mail` — Email envelope
 - `notifications` — Notification bell
 - `notifications_off` — Notifications muted
 - `notifications_active` — Notifications ringing
-- `message` — SMS message
 - `forum` — Forum / group chat
 - `contact_mail` — Contact email
 - `send` — Send message
 - `inbox` — Inbox
 - `mark_email_read` — Read email
 - `mark_email_unread` — Unread email
-- `question_answer` — Q&A / conversation
 
 ## Media
 
@@ -102,7 +98,7 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `equalizer` — Audio equalizer
 - `subtitles` — Subtitles / captions
 - `speed` — Playback speed
-- `loop` — Loop / repeat
+- `autorenew` — Loop / repeat
 - `shuffle` — Shuffle
 - `queue_music` — Music queue
 
@@ -113,7 +109,6 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `error` — Error circle
 - `check` — Checkmark
 - `help` — Help question mark
-- `help_outline` — Help (outline)
 - `visibility` — Visible / eye open
 - `visibility_off` — Hidden / eye closed
 - `lock` — Locked
@@ -126,13 +121,11 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `sync_disabled` — Sync disabled
 - `do_not_disturb` — Do not disturb
 - `priority_high` — High priority
-- `new_releases` — New / badge
 - `report` — Report / flag issue
 - `block` — Blocked
 
 ## Content & Files
 
-- `create` — Create / compose
 - `save` — Save / floppy disk
 - `cloud` — Cloud
 - `cloud_upload` — Upload to cloud
@@ -162,8 +155,7 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `wifi` — Wi-Fi connected
 - `wifi_off` — Wi-Fi off
 - `signal_cellular_alt` — Cellular signal
-- `gps_fixed` — GPS locked
-- `gps_not_fixed` — GPS searching
+- `location_searching` — GPS searching
 - `brightness_high` — Brightness high
 - `brightness_low` — Brightness low
 - `brightness_medium` — Brightness medium
@@ -185,19 +177,17 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `thumb_up` — Thumbs up / like
 - `thumb_down` — Thumbs down / dislike
 - `star` — Star (filled)
-- `star_border` — Star (outline)
 - `star_half` — Star (half-filled)
-- `emoji_emotions` — Smiley / emoji
+- `mood` — Smiley / emoji
 - `sentiment_satisfied` — Happy face
 - `sentiment_dissatisfied` — Sad face
 - `public` — Globe / public
-- `people` — People
 - `face` — Face detection
 - `diversity_3` — Community / diversity
 
 ## Maps & Places
 
-- `place` — Map pin / location
+- `location_on` — Map pin / location
 - `home` — Home
 - `store` — Store / shop
 - `restaurant` — Restaurant / dining
@@ -213,7 +203,7 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `local_gas_station` — Gas station
 - `flight` — Airport / flight
 - `hotel` — Hotel / lodging
-- `local_grocery_store` — Grocery store
+- `shopping_cart` — Grocery store
 
 ## Toggle & Controls
 
@@ -230,7 +220,7 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `adjust` — Adjust / dial
 - `linear_scale` — Slider / range
 - `add_circle` — Add circle button
-- `remove_circle` — Remove circle button
+- `do_not_disturb_on` — Remove circle button
 - `cancel` — Cancel circle (X)
 
 ## Weather & Nature
@@ -264,6 +254,6 @@ Import via the `IconSelector` MCP tool: `IconSelector({ name: "icon_name" })`
 - `local_fire_department` — Calories / fire
 - `health_and_safety` — Health & safety
 - `sports_esports` — Gaming controller
-- `trophy` — Trophy / achievement (preferred over `emoji_events` for IconSelector compatibility)
+- `trophy` — Trophy / achievement
 - `military_tech` — Medal / rank badge
 - `speed` — Speed / performance

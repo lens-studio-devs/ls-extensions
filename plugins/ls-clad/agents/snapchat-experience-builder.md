@@ -86,7 +86,7 @@ Asset generation goes through the asset skills, in order — phase ordering matt
 
 | Manifest entry type | Skill / path | What it produces |
 |---|---|---|
-| `icon` | `/icon-selector` + `IconSelector` MCP tool | `Assets/Icons/<name>.png` |
+| `icon` | `/icon-selector` + `IconSelector` MCP tool | `Assets/Icons/<assetName>.png` |
 | `mesh` | `/build-mesh` | `Assets/GeneratedMeshes/<Name>.glb` (+ preview PNGs) |
 | `mesh` (animated/articulated) | `/mesh-builder-scripting` | `Assets/Scripts/<Name>Mesh.ts` |
 | `sfx` | `/build-sfx` | `Assets/GeneratedSFX/<Name>.wav` |
@@ -326,7 +326,7 @@ The runtime must-knows live in `<ls-clad>/skills/lens-api/references/2d-ui.md` (
 Generate assets, then write scripts, then validate — in your own context, in order. Load each type's skill before its sub-phase; skip types the manifest doesn't declare.
 
 ### 2a. Icons (before 2d)
-For every `icon` entry: `IconSelector({ name: <entry.name> })` — **no appearance overrides** (they append a filename suffix and break the `requireAsset("../Icons/<name>.png")` lookup). Verify `Assets/Icons/<name>.png` exists (`file` → "PNG image data"; `wc -c` > 1000). Per-icon failures are non-fatal — append to `failed_icons`, ship a text-only button. Skip if no icons.
+For every `icon` entry: `IconSelector({ name: <entry.name> })` — **no appearance overrides** (they append a filename suffix and break the `requireAsset("../Icons/<name>.png")` lookup). Verify `Assets/Icons/<assetName>.png` exists, with `assetName` from the tool result (`file` → "PNG image data"; `wc -c` > 1000), and use `assetName` as the icon's name from here on (see `/icon-selector`). Per-icon failures are non-fatal — append to `failed_icons`, ship a text-only button. Skip if no icons.
 
 ### 2b. Meshes
 Backend per asset via `/build-mesh`'s menu. Keep at most 4 SPECS generations in flight; await all before the next batch. Per entry: theme-prepend the description; pass `target_size_cm` from the world plan; pass `ground_contact` for surface-resting meshes; **Read each preview PNG** (multimodal) and check for floating/broken/fragment/wrong-proportion/wrong-color, retry ≤2×; parse the AABB + pose report (`aabb_cm`, `aabb_center_offset_cm`, `forward_axis`, `completeness`, backend + `backend_reason`, `animation_available`). Regenerate a `suspect` mesh once before accepting. Canonicalize any external/asset-library GLB on ingest (`/build-mesh` Pose contract).

@@ -58,7 +58,7 @@ Run the **`ls-clad:specs-leaf-write-scenarios`** skill (Phases 2–4).
 
 ### 3. Run scenarios
 
-Run the **`ls-clad:specs-leaf-run-in-preview`** skill. It verifies the LeafPlugin is installed, opens the LEAF panel via MCP, lists registered scenarios, and executes them through the LEAF run capability.
+Run the **`ls-clad:specs-leaf-run-in-preview`** skill. It checks the LEAF plugin with `leaf_status`, opens the LEAF panel via MCP, lists registered scenarios, and executes them through the LEAF run capability.
 
 This is the fastest iteration path during development.
 

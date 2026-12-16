@@ -9,7 +9,10 @@ import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Optional, Sequence
+
+from .instances import find_project_dir
 
 
 @dataclass
@@ -25,7 +28,16 @@ class DiscoveryResult:
 DEFAULT_TIMEOUT_S = 500.0
 
 
-def discover_targets(host: str, port: int, timeout_s: float = DEFAULT_TIMEOUT_S) -> DiscoveryResult:
+def discover_targets(
+    host: str,
+    port: int,
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+    project_names: Optional[Sequence[str]] = None,
+) -> DiscoveryResult:
+    """List the CDP targets, with titles as Lens Studio names its panels.
+
+    `project_names` defaults to the .esproj stems of the project at or above the cwd.
+    """
     url = f"http://{host}:{port}/json/list"
     try:
         with urllib.request.urlopen(url, timeout=timeout_s) as resp:
@@ -54,7 +66,41 @@ def discover_targets(host: str, port: int, timeout_s: float = DEFAULT_TIMEOUT_S)
     if not isinstance(data, list):
         return DiscoveryResult(ok=False, targets=[], error="Unexpected response shape (expected JSON array)")
 
+    names = _cwd_project_names() if project_names is None else project_names
+    for target in data:
+        if isinstance(target, dict) and isinstance(target.get("title"), str):
+            target["title"] = strip_project_suffix(target["title"], names)
     return DiscoveryResult(ok=True, targets=data, error="")
+
+
+# Lens Studio 5.26 and later append " (<project name>)" to every target title, where the
+# project name is the open .esproj file name without the extension. Earlier versions add
+# nothing. The panel title without the suffix is what the MCP preview tools accept.
+def project_names_at(start: Path) -> list[str]:
+    """Return the .esproj stems of the project at or above `start`, or [] outside a project."""
+    project_dir = find_project_dir(start)
+    if project_dir is None:
+        return []
+    try:
+        return sorted(path.stem for path in project_dir.glob("*.esproj"))
+    except OSError:
+        return []
+
+
+def _cwd_project_names() -> list[str]:
+    try:
+        return project_names_at(Path.cwd())
+    except OSError:
+        return []
+
+
+def strip_project_suffix(title: str, project_names: Sequence[str]) -> str:
+    """Remove a trailing " (<project name>)" that exactly names one of `project_names`."""
+    for name in project_names:
+        suffix = f" ({name})"
+        if name and len(title) > len(suffix) and title.endswith(suffix):
+            return title[: -len(suffix)]
+    return title
 
 
 # Lens Studio exposes each visible Preview panel as a CDP target whose url is

@@ -9,8 +9,8 @@ SPDX-License-Identifier: Apache-2.0
 
 ```bash
 # Must exist and be a PNG (not an LFS pointer or empty file)
-file Assets/Icons/<name>.png        # Expect: "PNG image data, NNN x NNN"
-wc -c < Assets/Icons/<name>.png     # Expect: > 1000 (sanity check for LFS pointer / truncated write)
+file Assets/Icons/<assetName>.png   # Expect: "PNG image data, NNN x NNN"
+wc -c < Assets/Icons/<assetName>.png # Expect: > 1000 (sanity check for LFS pointer / truncated write)
 ```
 
 If verification fails:
