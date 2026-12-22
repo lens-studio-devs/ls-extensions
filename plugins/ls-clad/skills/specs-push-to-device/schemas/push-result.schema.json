@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "specs-push-to-device result",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "sentIn", "connection", "lensId", "lensLogs"],
+      "properties": {
+        "ok": { "const": true },
+        "sentIn": { "type": "string" },
+        "connection": { "enum": ["wired", "direct_wireless", "cloud", "unknown"] },
+        "lensId": { "type": "string" },
+        "lensLogs": { "type": "array", "items": { "type": "string" } },
+        "lensLogsError": { "type": "string" }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "reason", "error"],
+      "properties": {
+        "ok": { "const": false },
+        "reason": {
+          "enum": [
+            "not_signed_in",
+            "connect_failed",
+            "connect_timeout",
+            "push_failed",
+            "not_specs_project",
+            "unsupported",
+            "action_failed",
+            "no_result"
+          ]
+        },
+        "error": { "type": "string" }
+      }
+    }
+  ]
+}
